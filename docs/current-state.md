@@ -65,9 +65,15 @@ wiped on 2026-11-04 (#54). The PWA keeps deploying for other devices.
 
 ## Deployed, waiting for a phone check
 
+- #64 (2026-12-03): the line editor has Copy line (the line's Chinese), to ask about a sentence
+  elsewhere; Android's own long-press selection was what the reader used, and it collided with the
+  long press that opens the editor. The editor no longer takes system selection or its menu. The
+  freeze itself was not reproduced (25 long presses and 10 mixed rounds in the native test copy on a
+  610-line video: no long tasks, no frame stalls, heap flat); the app had then run for four days.
+
 - #63 (2026-11-27): a video's question offers "Just listened to it" beside "Just watched it"; both
   also write the session's engagement mark (watched/listened), and Progress shows the week's video
-  time as watched · listened · other. Past "Just watched it" sessions were marked: 2026-11-26's
+  time as watched · listened · other (that Progress line only from 2026-12-03, da26340). Past "Just watched it" sessions were marked: 2026-11-26's
   evening as watched, the rest as listened. Not marked: studied, shadowed, unanswered.
 
 - #62 (2026-11-26): a card shows its line as the player does: joined, cut and timed by hand, with

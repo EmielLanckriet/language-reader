@@ -85,6 +85,32 @@
 	const shift = (ms: number) =>
 		moving === 'end' ? edits.shiftEnd(s, ms) : edits.shiftTime(s, ms, allLines);
 	const amount = $derived(moving === 'end' ? endMs : allLines ? offsetMs : shiftMs);
+
+	/**
+	 * The line's Chinese to the clipboard, to ask about it elsewhere (#64). A button, because the
+	 * long press that opens this editor is the one Android's own text selection needs.
+	 */
+	let copied = $state<'yes' | 'failed' | null>(null);
+	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+	async function copyLine() {
+		const text = words.map((word) => word.text).join('');
+		let ok: boolean;
+		try {
+			await navigator.clipboard.writeText(text);
+			ok = true;
+		} catch {
+			const area = document.createElement('textarea');
+			area.value = text;
+			document.body.append(area);
+			area.select();
+			ok = document.execCommand('copy');
+			area.remove();
+		}
+		copied = ok ? 'yes' : 'failed';
+		clearTimeout(copiedTimer);
+		copiedTimer = setTimeout(() => (copied = null), 1500);
+	}
+	$effect(() => () => clearTimeout(copiedTimer));
 </script>
 
 <svelte:window
@@ -93,10 +119,18 @@
 	}}
 />
 
-<section class="editor" aria-label="Edit line {s + 1}">
+<!-- Android's long press ends here just after opening it: no text selection or menu to fight (#64). -->
+<section
+	class="editor"
+	aria-label="Edit line {s + 1}"
+	oncontextmenu={(event) => event.preventDefault()}
+>
 	<div class="head">
 		<strong>Line {s + 1} of {count}</strong>
 		<span class="grow"></span>
+		<button onclick={copyLine} aria-live="polite"
+			>{copied === 'yes' ? 'Copied ✓' : copied === 'failed' ? 'Copy failed' : 'Copy line'}</button
+		>
 		<button onclick={onundo} disabled={!canUndo} aria-label="Undo">↶ Undo</button>
 		<button class="icon" onclick={onclose} aria-label="Done editing">✕</button>
 	</div>
@@ -211,6 +245,9 @@
 		border-top-right-radius: 12px;
 		padding: 0.5rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
 		box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.25);
+		-webkit-user-select: none;
+		user-select: none;
+		-webkit-touch-callout: none;
 		display: flex;
 		flex-direction: column;
 		gap: 0.5rem;
