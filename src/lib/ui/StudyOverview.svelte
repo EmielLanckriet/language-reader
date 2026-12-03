@@ -32,6 +32,10 @@
 		ms < 60000
 			? `${Math.floor(ms / 1000)} sec`
 			: `${Math.floor(ms / 60000)} min ${Math.floor((ms % 60000) / 1000)} sec`;
+	const minutes = (ms: number) =>
+		ms < 3600000
+			? `${Math.round(ms / 60000)} min`
+			: `${Math.floor(ms / 3600000)} h ${Math.round((ms % 3600000) / 60000)} min`;
 	let generation = 0;
 	let disposed = false;
 	async function load() {
@@ -116,6 +120,14 @@
 				? 'Your weekly goal is complete. Nicely done.'
 				: 'One minute of reading or listening, or five card answers, makes a study day.'}
 		</p>
+		{#if full && (overview.week.video.watched || overview.week.video.listened || overview.week.video.other)}
+			<!-- #63: watched against listened, from "Just watched/listened to it"; other is everything unsaid. -->
+			<p class="week-note">
+				Videos this week: {minutes(overview.week.video.watched)} watched · {minutes(
+					overview.week.video.listened
+				)} listened{#if overview.week.video.other}&nbsp;· {minutes(overview.week.video.other)} other{/if}
+			</p>
+		{/if}
 		{#if full}<label class="day-end"
 				>A day ends at <select
 					value={dayEndHour}
