@@ -1,15 +1,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { readDayEnd } from '$lib/ui/hardcore';
 	import { session } from '$lib/storage/session';
 	import { requestSend } from '$lib/taal/sync';
-	import type { StudyOverview, StudySession } from '$lib/domain/study';
+	import type { StudySession } from '$lib/domain/study';
 	import { answerEncounters, type AttentionAnswer, type Engagement } from '$lib/domain/encounter';
 	import ErrorNotice from './ErrorNotice.svelte';
 	import SessionQuestions from './SessionQuestions.svelte';
 
 	// Past sessions and their optional questions, under More: rarely needed, so out of Progress.
-	let sessions = $state<StudyOverview['sessions'] | null>(null);
+	let sessions = $state<StudySession[] | null>(null);
 	let problem = $state<unknown>(null);
 	let saving = $state<number | null>(null);
 	let saveProblem = $state<unknown>(null);
@@ -30,15 +29,12 @@
 	async function load() {
 		try {
 			const { repository } = await session();
-			const overview = await repository.studyOverview(
-				Intl.DateTimeFormat().resolvedOptions().timeZone,
-				readDayEnd()
-			);
+			const all = await repository.studySessions();
 			if (sessions === null) {
-				const firstPending = overview.sessions.find((entry) => !entry.answered)?.id;
+				const firstPending = all.find((entry) => !entry.answered)?.id;
 				expanded = firstPending === undefined ? [] : [firstPending];
 			}
-			sessions = overview.sessions;
+			sessions = all;
 			problem = null;
 		} catch (error) {
 			problem = error;

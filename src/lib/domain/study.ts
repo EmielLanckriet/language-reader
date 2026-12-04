@@ -8,6 +8,17 @@ export interface StudyEvent {
 	video?: VideoWay;
 }
 export type VideoWay = 'watched' | 'listened' | 'other';
+/**
+ * Events summed where they are stored: one quarter hour of one session, each study time clamped
+ * as below. A study day is a whole number of quarter hours in every time zone, so totals give
+ * the same days as the events (Progress waited 1.2 s on 45,000 of them, 2026-12-04).
+ */
+export interface StudyTotal {
+	at: string;
+	reviews: number;
+	durationMs: number;
+	video?: VideoWay;
+}
 type Day = { durationMs: number; reviews: number; video: Record<VideoWay, number> };
 const noDay = (): Day => ({
 	durationMs: 0,
@@ -37,7 +48,7 @@ export interface StudySession {
 export const FEEDBACK_AFTER_MS = 10_000;
 
 export function studyWeek(
-	events: StudyEvent[],
+	events: (StudyEvent | StudyTotal)[],
 	timeZone: string,
 	now = new Date(),
 	dayEndHour = 0
@@ -64,7 +75,7 @@ export function studyWeek(
  * missed calendar days cost nothing, and the running week never breaks it.
  */
 export function studyStreak(
-	events: StudyEvent[],
+	events: (StudyEvent | StudyTotal)[],
 	timeZone: string,
 	now = new Date(),
 	dayEndHour = 0
@@ -120,7 +131,12 @@ export function studyDayOf(timeZone: string, dayEndHour: number): (date: Date) =
 }
 
 /** Activity per study day up to `now`; a week runs from the day end hour on Monday. */
-function studyDays(events: StudyEvent[], timeZone: string, now: Date, dayEndHour: number) {
+function studyDays(
+	events: (StudyEvent | StudyTotal)[],
+	timeZone: string,
+	now: Date,
+	dayEndHour: number
+) {
 	const dateOf = studyDayOf(timeZone, dayEndHour);
 	const today = dateOf(now);
 	const monday = shiftDay(today, -((new Date(`${today}T00:00:00Z`).getUTCDay() + 6) % 7));
@@ -131,6 +147,12 @@ function studyDays(events: StudyEvent[], timeZone: string, now: Date, dayEndHour
 		const date = dateOf(at);
 		const day = activity.get(date) ?? noDay();
 		activity.set(date, day);
+		if ('reviews' in event) {
+			day.reviews += event.reviews;
+			day.durationMs += event.durationMs;
+			if (event.video) day.video[event.video] += event.durationMs;
+			continue;
+		}
 		if (event.kind === 'review') day.reviews++;
 		if (
 			event.kind === 'study-time' &&
@@ -148,6 +170,7 @@ function studyDays(events: StudyEvent[], timeZone: string, now: Date, dayEndHour
 export interface StudyOverview {
 	week: ReturnType<typeof studyWeek>;
 	streak: number;
-	sessions: StudySession[];
+	/** The sessions started last, for where to pick up; the whole list is `studySessions`. */
+	recent: StudySession[];
 	resume: { documentId: number; title: string; modality: string } | null;
 }

@@ -47,7 +47,7 @@
 				replacements()
 			]);
 			// A video given new subtitles (issue #9) is another document now: continue in that one.
-			const resume = result.sessions.find((s) => s.available || moved.has(s.documentId));
+			const resume = result.recent.find((s) => s.available || moved.has(s.documentId));
 			result.resume = resume
 				? {
 						documentId: moved.get(resume.documentId) ?? resume.documentId,

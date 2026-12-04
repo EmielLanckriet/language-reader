@@ -266,6 +266,8 @@ function run(request: Request): unknown {
 			return repository.applyParameters(request.args[0]);
 		case 'returnToParameters':
 			return repository.returnToParameters(request.args[0]);
+		case 'studySessions':
+			return repository.studySessions();
 		case 'studyOverview':
 			return repository.studyOverview(request.args[0], undefined, request.args[1]);
 		case 'taalInputs':

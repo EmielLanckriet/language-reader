@@ -8,7 +8,7 @@
 
 import type { AnkiExport } from '../domain/anki';
 import type { TuningDataset, TuningReport } from '../domain/tuning';
-import type { StudyOverview } from '../domain/study';
+import type { StudyOverview, StudySession } from '../domain/study';
 import type { ParameterSet } from '../domain/fit';
 import type { Status } from '../domain/status';
 import type { CleanupWord } from '../domain/cleanup';
@@ -416,6 +416,10 @@ export class RepositoryClient {
 
 	studyOverview(timeZone: string, dayEndHour: number): Promise<StudyOverview> {
 		return this.call({ method: 'studyOverview', args: [timeZone, dayEndHour] });
+	}
+
+	studySessions(): Promise<StudySession[]> {
+		return this.call({ method: 'studySessions', args: [] });
 	}
 
 	readHistory(): Promise<HistoryEntry[]> {

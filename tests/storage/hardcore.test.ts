@@ -161,7 +161,7 @@ describe('a drill in the rest of the history (FR-017)', () => {
 
 		const overview = repository.studyOverview('UTC', new Date());
 		expect(overview.week.days.find((d) => d.date === overview.week.today)?.reviews).toBe(5);
-		expect(overview.sessions.some((s) => s.modality === 'hardcore')).toBe(false);
+		expect(repository.studySessions().some((s) => s.modality === 'hardcore')).toBe(false);
 
 		const body = repository.exportBody('test', now);
 		const target = new Repository(await freshDatabase());

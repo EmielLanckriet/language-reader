@@ -6,6 +6,7 @@ import { buildHistory } from '../backup/support';
 import { queryRows } from '../../src/lib/storage/db';
 import { seal, open } from '../../src/lib/backup/format';
 import { answerEncounters } from '../../src/lib/domain/encounter';
+import { studyStreak, studyWeek, type StudyEvent, type VideoWay } from '../../src/lib/domain/study';
 
 it('measures listening time at playback speed and never credits a seek', async () => {
 	const events: Parameters<Repository['recordEncounters']>[1] = [];
@@ -79,12 +80,12 @@ it('keeps feedback across reopen, appends corrections, excludes withdrawals and 
 		]);
 		repo = new Repository(db);
 		let overview = repo.studyOverview('Europe/Brussels', new Date(at));
-		expect(overview.sessions[0]).toMatchObject({ id: session, answered: false, activityMs: 60000 });
+		expect(overview.recent[0]).toMatchObject({ id: session, answered: false, activityMs: 60000 });
 		expect(overview.week.completed).toBe(1);
 		for (const answer of ['all', 'some', null])
 			repo.recordEncounters(session, [{ kind: 'attention', at, detail: { answer } }]);
 		overview = repo.studyOverview('Europe/Brussels', new Date(at));
-		expect(overview.sessions[0]).toMatchObject({ answered: true, answer: null });
+		expect(overview.recent[0]).toMatchObject({ answered: true, answer: null });
 		expect(queryRows(db, "SELECT * FROM encounter WHERE kind='attention'")).toHaveLength(3);
 		const restoredDb = await freshDatabase();
 		try {
@@ -98,7 +99,7 @@ it('keeps feedback across reopen, appends corrections, excludes withdrawals and 
 		}
 		repo.withdrawSession(session, 'test');
 		expect(repo.studyOverview('Europe/Brussels', new Date(at)).week.completed).toBe(0);
-		expect(repo.studyOverview('Europe/Brussels', new Date(at)).sessions).toHaveLength(0);
+		expect(repo.studySessions()).toHaveLength(0);
 		const word = repo.getDocument(id).tokens.find((t) => t.isWord)!;
 		for (let n = 0; n < 5; n++) repo.recordReview(word.lexemeId!, 1, undefined, at);
 		expect(repo.studyOverview('Europe/Brussels', new Date(at)).week.completed).toBe(1);
@@ -166,7 +167,7 @@ it('keeps how a session was taken in beside its lookup answer, changing neither 
 			}
 		]);
 		expect(memory()).toEqual(before);
-		expect(repo.studyOverview('Europe/Brussels', new Date(later)).sessions[0]).toMatchObject({
+		expect(repo.studySessions()[0]).toMatchObject({
 			answer: 'all',
 			lastAt: at,
 			engagement: { mode: 'listened', attentive: 'partly', followable: 'no' }
@@ -258,8 +259,8 @@ it('asks for feedback only after 10 s of activity or playback', async () => {
 			ids.set(session, name);
 		}
 		const listed = repo
-			.studyOverview('Europe/Brussels', new Date(at))
-			.sessions.map((s) => ids.get(s.id))
+			.studySessions()
+			.map((s) => ids.get(s.id))
 			.sort();
 		expect(listed).toEqual(['answeredVisit', 'tenSecondsPlayed', 'tenSecondsRead']);
 	} finally {
@@ -288,6 +289,72 @@ it('splits a week of video time by the watched or listened answer, latest answer
 			listened: 2000,
 			other: 3000 + 4000
 		});
+	} finally {
+		db.close();
+	}
+});
+
+it('sums the week and streak where they are stored, as the events one by one would (Progress speed)', async () => {
+	const db = await freshDatabase();
+	try {
+		const repo = new Repository(db);
+		const [id] = await buildHistory(repo, ['你好'], []);
+		const now = new Date('2026-10-29T12:00:00Z');
+		const watched = repo.startSession(id, 'media');
+		const listened = repo.startSession(id, 'media');
+		const unanswered = repo.startSession(id, 'media');
+		const reading = repo.startSession(id, 'reading');
+		const withdrawn = repo.startSession(id, 'reading');
+		const ways = new Map<number, VideoWay | undefined>([
+			[watched, 'watched'],
+			[listened, 'listened'],
+			[unanswered, 'other'],
+			[reading, undefined]
+		]);
+		const events: StudyEvent[] = [];
+		const word = repo.getDocument(id).tokens.find((token) => token.isWord)!.lexemeId!;
+		const record = (
+			session: number | null,
+			kind: string,
+			at: string,
+			detail: Record<string, unknown>
+		) => {
+			if (session === null) repo.recordReview(word, 3, undefined, at);
+			else repo.recordEncounters(session, [{ kind, at, detail }]);
+			if (session !== withdrawn)
+				events.push({
+					kind,
+					at,
+					detail: { ...detail },
+					video: session === null ? undefined : ways.get(session)
+				});
+		};
+		// Five weeks back for the streak, across the DST change of 25 October, around a 4 AM day end.
+		for (let day = 0; day < 36; day++) {
+			const date = new Date(Date.UTC(2026, 8, 24 + day));
+			const stamp = (h: number, m: number) =>
+				new Date(date.getTime() + h * 3_600_000 + m * 60_000).toISOString();
+			if (day % 7 === 6) continue;
+			for (const [n, session] of [watched, listened, unanswered, reading, withdrawn].entries())
+				record(session, 'study-time', stamp(2 + n, 50), { durationMs: 20000 + n * 9000 });
+			record(reading, 'study-time', stamp(2, 52), { durationMs: 60000 });
+			for (let r = 0; r < (day % 3) + 2; r++)
+				record(null, 'review', stamp(3, 5 + r), { skill: 'reading', grade: 3 });
+		}
+		repo.recordEncounters(watched, answerEncounters('none', 'watched', null, now.toISOString()));
+		repo.recordEncounters(listened, answerEncounters('none', 'listened', null, now.toISOString()));
+		repo.withdrawSession(withdrawn, 'test');
+		// Later than now, in now's quarter hour: counted by neither.
+		repo.recordEncounters(reading, [
+			{ kind: 'study-time', at: '2026-10-29T12:10:00Z', detail: { durationMs: 60000 } }
+		]);
+
+		for (const hour of [0, 4]) {
+			const overview = repo.studyOverview('Europe/Brussels', now, hour);
+			expect(overview.week).toEqual(studyWeek(events, 'Europe/Brussels', now, hour));
+			expect(overview.streak).toBe(studyStreak(events, 'Europe/Brussels', now, hour));
+			expect(overview.streak).toBeGreaterThan(5);
+		}
 	} finally {
 		db.close();
 	}

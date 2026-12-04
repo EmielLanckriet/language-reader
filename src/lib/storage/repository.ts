@@ -37,6 +37,7 @@ import {
 	studyWeek,
 	type StudyOverview,
 	type StudySession,
+	type StudyTotal,
 	type VideoWay
 } from '../domain/study';
 import { projectStates, RETRACTED } from '../domain/state';
@@ -276,6 +277,8 @@ const newRun = (few = false): HistoryRun => ({ lines: new Map(), help: new Map()
 /** Up to this many words, each word's drill sightings are cheaper found alone (issue #41). */
 const FEW_WORDS = 8;
 
+/** Enough to find where to pick up: each visit starts a session (Progress speed, 2026-12-04). */
+const RECENT_SESSIONS = 50;
 const WITHDRAWN = `SELECT session_id FROM encounter WHERE kind = 'withdrawn' AND session_id IS NOT NULL`;
 const ENCOUNTERED_TOKEN = `EXISTS (SELECT 1 FROM encounter e
  WHERE e.document_id=t.document_id AND e.from_offset<=t.start AND e.to_offset>=t.end
@@ -2235,18 +2238,41 @@ export class Repository {
 				(row.mode === 'watched' || row.mode === 'listened' ? row.mode : 'other') as VideoWay
 			])
 		);
-		const history = queryRows(
+		const history: StudyTotal[] = queryRows(
 			this.db,
-			`SELECT kind, at, detail, session_id FROM encounter
-			WHERE kind IN ('study-time','review')
-			AND (session_id IS NULL OR session_id NOT IN (${WITHDRAWN}))`
+			`SELECT CAST(unixepoch(at) / 900 AS INTEGER) AS quarter, session_id,
+			SUM(kind = 'review') AS reviews,
+			SUM(CASE WHEN kind = 'study-time' AND json_type(detail, '$.durationMs') IN ('integer', 'real')
+				THEN MAX(0, MIN(60000, json_extract(detail, '$.durationMs'))) ELSE 0 END) AS ms
+			FROM encounter
+			WHERE kind IN ('study-time','review') AND unixepoch(at, 'subsec') <= ?
+			AND (session_id IS NULL OR session_id NOT IN (${WITHDRAWN}))
+			GROUP BY quarter, session_id`,
+			[now.getTime() / 1000]
 		).map((row) => ({
-			kind: String(row.kind),
-			at: String(row.at),
-			detail: JSON.parse(String(row.detail)),
+			at: new Date(Number(row.quarter) * 900_000).toISOString(),
+			reviews: Number(row.reviews),
+			durationMs: Number(row.ms),
 			video: row.session_id === null ? undefined : videos.get(Number(row.session_id))
 		}));
-		const sessions: StudySession[] = queryRows(
+		const recent = this.studySessions(RECENT_SESSIONS);
+		const resume = recent.find((s) => s.available);
+		return {
+			week: studyWeek(history, timeZone, now, dayEndHour),
+			streak: studyStreak(history, timeZone, now, dayEndHour),
+			recent,
+			resume: resume
+				? { documentId: resume.documentId, title: resume.title, modality: resume.modality }
+				: null
+		};
+	}
+
+	/**
+	 * Sessions worth feedback, most recently active first; with `limit`, only among the sessions
+	 * started last. Every session in full joins every encounter: 0.9 s on the phone (2026-12-04).
+	 */
+	studySessions(limit?: number): StudySession[] {
+		return queryRows(
 			this.db,
 			`SELECT s.id, s.document_id, s.modality, s.started_at, d.title, d.removed_at,
 			MAX(CASE WHEN e.kind NOT IN ('attention','engagement','withdrawn') THEN e.at END) AS last_at,
@@ -2256,9 +2282,12 @@ export class Repository {
 			(SELECT detail FROM encounter a WHERE a.session_id=s.id AND a.kind='attention' ORDER BY a.device_id DESC,a.device_seq DESC LIMIT 1) AS answer,
 			(SELECT detail FROM encounter g WHERE g.session_id=s.id AND g.kind='engagement' ORDER BY g.device_id DESC,g.device_seq DESC LIMIT 1) AS engagement
 			FROM session s JOIN document d ON d.id=s.document_id JOIN encounter e ON e.session_id=s.id
-			WHERE s.id NOT IN (${WITHDRAWN}) GROUP BY s.id
+			WHERE s.id NOT IN (${WITHDRAWN})
+			${limit === undefined ? '' : 'AND s.id IN (SELECT id FROM session ORDER BY id DESC LIMIT ?)'}
+			GROUP BY s.id
 			HAVING activity_ms >= ${FEEDBACK_AFTER_MS} OR played_ms >= ${FEEDBACK_AFTER_MS} OR answer IS NOT NULL OR engagement IS NOT NULL
-			ORDER BY last_at DESC`
+			ORDER BY last_at DESC`,
+			limit === undefined ? [] : [limit]
 		).map((row) => ({
 			id: Number(row.id),
 			documentId: Number(row.document_id),
@@ -2273,15 +2302,6 @@ export class Repository {
 			engagement: row.engagement === null ? null : engagementOf(String(row.engagement)),
 			available: row.removed_at === null
 		}));
-		const resume = sessions.find((s) => s.available);
-		return {
-			week: studyWeek(history, timeZone, now, dayEndHour),
-			streak: studyStreak(history, timeZone, now, dayEndHour),
-			sessions,
-			resume: resume
-				? { documentId: resume.documentId, title: resume.title, modality: resume.modality }
-				: null
-		};
 	}
 
 	recentEncounters(sessions = 3): RecentSession[] {
