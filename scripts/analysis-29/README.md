@@ -10,6 +10,17 @@ node scripts/analysis-29/analyze.mjs $OUT backup.json [WORST=25]                
 node scripts/analysis-29/power.mjs reader-fsrs-data.json $OUT [REPS=200]            # ~3 min
 ```
 
+From a database file pulled off the phone instead of an export and a backup (2026-12-04):
+
+```sh
+node scripts/analysis-29/export-from-db.mjs PHONE.db $OUT                       # ~15 s: the app's own tuningDataset and exportBody
+node scripts/analysis-29/cards.mjs $OUT/reader-fsrs-data.json PHONE.db SET.json $OUT/rows   # card and drill rows, current set and SET
+node scripts/analysis-29/cards-analyze.mjs $OUT/rows                            # cards.md
+node scripts/analysis-29/studied-lines.mjs PHONE.db $OUT/rows                   # replays per line in "Studied it" sessions
+node scripts/analysis-29/video-difficulty.mjs PHONE.db $OUT/rows                # per video: speed, rare words, vocabulary and ear cost
+node scripts/analysis-29/compare-fits.mjs $OUT/reader-fsrs-data.json EARLIER_SET.json $OUT  # this model against an earlier set, later period
+```
+
 - `build-rows.mjs` (step 2): one row per in-context observation (`rows.csv`, `rows.json`), with
   FSRS's prediction from `reviewPredictions` under the export's set in force (as `evaluate.mjs`),
   `p_obs` with the set's label noise, and the attributes the history records: exposures by session
