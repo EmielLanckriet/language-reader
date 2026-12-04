@@ -291,12 +291,20 @@ const ENCOUNTERED_TOKEN = `EXISTS (SELECT 1 FROM encounter e
  * encounters before it instead took 9 s on the phone at 67,617 tokens (issue #1), on every visit to
  * Cards, and held up every other storage call behind it.
  */
-/** Words met while reading, watching or tapping: with Anki examples, the words a card has a sentence for. */
-const MET_WORDS = `SELECT DISTINCT t.lexeme_id FROM encounter e
-  JOIN token t ON t.document_id=e.document_id
-   AND t.start>=e.from_offset AND t.start<=e.to_offset AND t.end<=e.to_offset
- WHERE e.kind IN ('read','played','lookup','check')
-   AND (e.session_id IS NULL OR e.session_id NOT IN (${WITHDRAWN}))`;
+/** The kinds of encounter whose stretch counts as meeting its words (a card's sentence). */
+const MET_KINDS = `'read', 'played', 'lookup', 'check'`;
+
+/**
+ * Each document's words met in a stretch outside withdrawn sessions: the rebuild of `met_word`
+ * (ADR-0051). Distinct stretches first: most played ones are replays of the same lines.
+ */
+export const MET_WORD_PAIRS = `SELECT DISTINCT t.document_id, t.lexeme_id
+  FROM (SELECT DISTINCT document_id, from_offset, to_offset FROM encounter
+         WHERE kind IN (${MET_KINDS})
+           AND (session_id IS NULL OR session_id NOT IN (${WITHDRAWN}))) e
+  JOIN token t ON t.document_id = e.document_id
+   AND t.start >= e.from_offset AND t.start <= e.to_offset AND t.end <= e.to_offset
+ WHERE t.lexeme_id IS NOT NULL`;
 
 /** The rule key's head before spec 019: memory rows under it say which words were active. */
 const LEGACY_RULE = 'evidence-4+no-steps+known-2+stable-14';
@@ -308,7 +316,8 @@ const TAPPED_WORDS = `SELECT lexeme_id FROM encounter
   WHERE kind IN ('lookup', 'check') AND lexeme_id IS NOT NULL
     AND (session_id IS NULL OR session_id NOT IN (${WITHDRAWN}))`;
 
-export const ENCOUNTERED_WORDS = `${MET_WORDS}
+/** Words met while reading, watching or tapping, or in an Anki example: a card has a sentence. */
+export const ENCOUNTERED_WORDS = `SELECT lexeme_id FROM met_word
  UNION SELECT lexeme_id FROM encounter WHERE kind='anki-example' AND lexeme_id IS NOT NULL`;
 
 const ATTENTIVELY_SEEN = `
@@ -661,6 +670,7 @@ export class Repository {
 		}
 		run(this.db, 'DELETE FROM token WHERE document_id = ?', [id]);
 		run(this.db, 'DELETE FROM analyzed_token WHERE document_id = ?', [id]);
+		run(this.db, 'DELETE FROM met_word WHERE document_id = ?', [id]);
 		run(this.db, 'DELETE FROM document WHERE id = ?', [id]);
 		return 'deleted';
 	}
@@ -1238,6 +1248,7 @@ export class Repository {
 				[documentId, lexemeId, token.start, token.end, token.isWord ? 1 : 0]
 			);
 		}
+		this.refreshMetWords(documentId);
 		this.recomputeMemory(moved);
 	}
 
@@ -1383,6 +1394,7 @@ export class Repository {
 		} finally {
 			insert.finalize();
 		}
+		this.refreshMetWords(documentId);
 	}
 
 	/**
@@ -2169,6 +2181,62 @@ export class Repository {
 				nextDeviceSeq(this.db, deviceId)
 			]
 		);
+		this.keepMetWords(sessionId, encounter);
+	}
+
+	/** `met_word` follows an appended encounter (ADR-0051): a new stretch adds, a withdrawal redoes. */
+	private keepMetWords(sessionId: number | null, encounter: Encounter): void {
+		if (encounter.kind === 'withdrawn' && sessionId !== null) {
+			for (const row of queryRows(
+				this.db,
+				'SELECT DISTINCT document_id FROM encounter WHERE session_id = ? AND document_id IS NOT NULL',
+				[sessionId]
+			))
+				this.refreshMetWords(Number(row.document_id));
+			return;
+		}
+		if (
+			!MET_KINDS.includes(`'${encounter.kind}'`) ||
+			encounter.documentId === undefined ||
+			encounter.fromOffset === undefined ||
+			encounter.toOffset === undefined
+		)
+			return;
+		if (
+			sessionId !== null &&
+			queryRows(
+				this.db,
+				"SELECT 1 FROM encounter WHERE session_id = ? AND kind = 'withdrawn' LIMIT 1",
+				[sessionId]
+			).length > 0
+		)
+			return;
+		run(
+			this.db,
+			`INSERT OR IGNORE INTO met_word (document_id, lexeme_id)
+       SELECT DISTINCT document_id, lexeme_id FROM token
+        WHERE document_id = ? AND start >= ? AND start <= ? AND end <= ? AND lexeme_id IS NOT NULL`,
+			[encounter.documentId, encounter.fromOffset, encounter.toOffset, encounter.toOffset]
+		);
+	}
+
+	/** One document's `met_word` rows again from its own encounters: after its tokens changed. */
+	private refreshMetWords(documentId: DocumentId): void {
+		run(this.db, 'DELETE FROM met_word WHERE document_id = ?', [documentId]);
+		run(
+			this.db,
+			`INSERT INTO met_word (document_id, lexeme_id)
+       SELECT document_id, lexeme_id FROM (${MET_WORD_PAIRS}) WHERE document_id = ?`,
+			[documentId]
+		);
+	}
+
+	/** All of `met_word` from the log: after a restore, or to check it. */
+	rebuildMetWords(): void {
+		transact(this.db, () => {
+			run(this.db, 'DELETE FROM met_word');
+			run(this.db, `INSERT INTO met_word (document_id, lexeme_id) ${MET_WORD_PAIRS}`);
+		});
 	}
 
 	/**
@@ -3439,7 +3507,9 @@ export class Repository {
 			// A copy from before spec 019 switches now, as the phone did when it updated (FR-018).
 			if (!this.switchPosition()) this.runSwitch();
 
-			// Memory is derived and never copied: rebuilt from what was just restored.
+			// Derived and never copied: rebuilt from what was just restored.
+			run(this.db, 'DELETE FROM met_word');
+			run(this.db, `INSERT INTO met_word (document_id, lexeme_id) ${MET_WORD_PAIRS}`);
 			run(this.db, 'DELETE FROM memory');
 			this.recomputeMemory(this.wordsWithHistory());
 			return renumbered;

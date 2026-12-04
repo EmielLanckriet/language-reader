@@ -25,6 +25,7 @@ import encountersSql from './migrations/003-encounters.sql?raw';
 import correctionsSql from './migrations/004-corrections.sql?raw';
 import catchUpSql from './migrations/005-catch-up.sql?raw';
 import wordStatusSql from './migrations/006-word-status.sql?raw';
+import metWordSql from './migrations/007-met-word.sql?raw';
 
 export type { Database, SqlValue };
 
@@ -89,7 +90,8 @@ const MIGRATIONS: { version: number; name: string; sql: string }[] = [
 	{ version: 3, name: '003-encounters', sql: encountersSql },
 	{ version: 4, name: '004-corrections', sql: correctionsSql },
 	{ version: 5, name: '005-catch-up', sql: catchUpSql },
-	{ version: 6, name: '006-word-status', sql: wordStatusSql }
+	{ version: 6, name: '006-word-status', sql: wordStatusSql },
+	{ version: 7, name: '007-met-word', sql: metWordSql }
 ];
 
 /** The database file, inside the origin-private file system. Invisible to the reader. */
