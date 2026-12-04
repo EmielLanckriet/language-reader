@@ -74,17 +74,13 @@ the listened mark and the Progress video line (#63), the stage buttons, the line
 Line/End timing, and the re-cut English with tap-a-word editing. Card speech played (speaker route
 in logcat). The word list (#47) shows its first rows of 4529 words in 3.2 s.
 
-## Deployed, waiting for a phone check
+Later the same day, in the test copy again: the card factor (ADR-0037 `fit-3`). Learning data took
+set d3bfd664 (`fit3/fit-3-set.json` in the 2026-12-04 analysis folder; "predicted better") and
+memory recomputed in under a minute: Cards went from 40 to 606 due (658 active words due). A graded
+card stored `frontMs`/`backMs` (ADR-0042); the word sheet in a reading session had no reason chips
+(ADR-0043). The daily app has the build; the set waits for the reader to import it.
 
-- Cards scheduled for recall (2026-12-04, ADR-0037 `fit-3`): a fitted card factor predicts and
-  schedules cards at 0.58 × the reading stability (cards passed 79% against 86% predicted).
-  Takes effect when the set `fit-3-set.json` (d3bfd664, in the 2026-12-04 analysis folder) is
-  imported: ~525 cards due at once instead of 89. Also: card answer times recorded (`frontMs`,
-  `backMs`, `away`; ADR-0042), tap-reason chips removed (ADR-0043). Check: a review's detail has
-  the times, the word sheet has no chips, Learning data accepts the set.
-- #62 (2026-11-26): a card shows its line as the player does: joined, cut and timed by hand, with
-  that line's English, "Edited by you" included (4 of 7 videos had cards with no human English;
-  都挺好 1: 0 → 592 of 607 lines). The quick translator's status shows where it fills in.
+## Deployed, waiting for a phone check
 
 - #61 and card speech (2026-11-20): a shadowing take runs on 2 s after the line ends (it cut off
   the last words); the line editor's timing moves the Line or only its End, an end later than the
