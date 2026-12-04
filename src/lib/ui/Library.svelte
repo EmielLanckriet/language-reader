@@ -8,7 +8,7 @@
 	import DocumentCard from './DocumentCard.svelte';
 	import { describeError } from '$lib/diagnostics/describe';
 	import { englishTitles, progressOf, sharesOf, thumbnailOf, type Figures } from '$lib/media/cover';
-	import { episodeOf, groupSeries, nextEpisode, SEEN } from '$lib/media/series';
+	import { episodeOf, episodeTitle, groupSeries, nextEpisode, SEEN } from '$lib/media/series';
 
 	/** Videos or pasted texts: a video is a document with media beside it (ADR-0018). */
 	let {
@@ -146,7 +146,7 @@
 								<li class:current={episode.id === next?.id}>
 									<a href={resolve('/document/[id]', { id: String(episode.id) })}>
 										<span class="number">{episodeOf(episode.title)?.number}</span>
-										<span class="episode-title">{english[episode.id] ?? episode.title}</span>
+										<span class="episode-title">{episodeTitle(episode.title)}</span>
 										<span class="state"
 											>{share >= SEEN ? '✓' : share > 0 ? `${Math.round(share * 100)}%` : ''}</span
 										>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { episodeOf, groupSeries, nextEpisode } from '../../src/lib/media/series';
+import { episodeOf, episodeTitle, groupSeries, nextEpisode } from '../../src/lib/media/series';
 
 // Real YouTube titles of the series on the reader's list (2026-11-13 search).
 const titles: [string, string | null, number?][] = [
@@ -52,4 +52,13 @@ describe('series from titles', () => {
 		).toBe(1);
 		expect(nextEpisode(episodes, new Map([[1, 0.95]]))).toBeUndefined();
 	});
+});
+
+it('shortens an episode title to its own words', () => {
+	expect(
+		episodeTitle(
+			'【Multi SUB】老爹坚持去美国惹大儿媳不快，邋遢生活习惯令二儿媳当众发火《都挺好 All is Well》第04集#姚晨'
+		)
+	).toBe('老爹坚持去美国惹大儿媳不快，邋遢生活习惯令二儿媳当众发火');
+	expect(episodeTitle('都挺好 15（姚晨、倪大红）')).toBe('都挺好 15（姚晨、倪大红）');
 });

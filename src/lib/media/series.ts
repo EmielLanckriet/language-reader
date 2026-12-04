@@ -44,6 +44,14 @@ export function episodeOf(title: string): Episode | null {
 	return null;
 }
 
+/** An episode's own words: the title without 【tags】 and from the series name and number on. */
+export function episodeTitle(title: string): string {
+	const bare = title.replace(/【[^】]*】/g, '');
+	const end = bare.search(/《|第\s*\d+\s*集|EP\s*\d+/i);
+	const own = (end > 0 ? bare.slice(0, end) : bare).replace(/[\s|｜#]+$/, '').trim();
+	return own || title;
+}
+
 export type LibraryItem =
 	| { kind: 'document'; document: DocumentSummary }
 	| { kind: 'series'; name: string; episodes: DocumentSummary[] };
