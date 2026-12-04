@@ -86,12 +86,13 @@ next episode (the last started under 90%, else the one after) and a fold-out of 
 episode's page has "Next episode". Derived from titles only; nothing stored. 都挺好 1–20 imported
 (documents 66–82 for 4–20; 7 library cards became 4).
 
+Later still, in the test copy with 都挺好 1's media folder copied from the daily app: cards show
+the edited English (#62: English on 10 of 10 drill cards), and a shadowing take runs
+on 2.0 s after the line's end pauses the video (#61: three takes, 2.02–2.04 s; not with
+headphones). Line 94 of that episode's edited English ends in a stray "[" (data, not code).
+
 ## Deployed, waiting for a phone check
 
-- #61 and card speech (2026-11-20): a shadowing take runs on 2 s after the line ends (it cut off
-  the last words); the line editor's timing moves the Line or only its End, an end later than the
-  next line's start pushing that start; cards speak a word through Android's own text-to-speech
-  (`WordSpeech.kt`), as the native app's WebView has no speechSynthesis (silent since 2026-11-05).
 - Recording for shadowing (2026-11-16, [spec](shadowing-recording-spec.md)): ⋯ → ● Recording for
   shadowing puts ● on the stage, which records you over the line (replayed, stopping at its end);
   ■ stops, "▶ me" plays it back, a new line discards it; play after a take replays the line. Nothing
