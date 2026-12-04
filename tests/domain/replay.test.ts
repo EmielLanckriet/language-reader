@@ -125,7 +125,10 @@ describe('the fit replay', () => {
 					mine.forEach((o, i) => {
 						expect(o.label).toBe(theirs[i].rating === 1 ? 0 : 1);
 						if (o.probability === null) expect(theirs[i].probability).toBeNull();
-						else expect(Math.abs(o.probability - theirs[i].probability!)).toBeLessThan(1e-6);
+						// ts-fsrs rounds every state to 8 decimals and fsrs6.ts on purpose does not (R4); at
+						// small stabilities that moves recall by up to ~1e-6 (232,959 predictions, max 9.2e-7,
+						// 2026-12-04, #40). A day's error moves it far more.
+						else expect(Math.abs(o.probability - theirs[i].probability!)).toBeLessThan(1e-5);
 					});
 				}
 			)
