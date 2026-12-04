@@ -203,22 +203,46 @@ export async function loadMedia(documentId: number): Promise<StoredMedia | null>
 	let layout: unknown;
 	let runs: unknown;
 	const texts = new Map<string, string>();
+	// Every small file read at once: one at a time, 22 of them took 0.3 s on the phone (2026-12-04).
+	const readsText = (name: string) =>
+		name !== SOUND_ONLY &&
+		!isPlayable(name) &&
+		(isSubtitle(name) ||
+			isTranslation(name) ||
+			isTrack(name) ||
+			[
+				'meta.json',
+				QUICK_ENGLISH,
+				RECUT_ENGLISH,
+				TRACKS,
+				ENGLISH_SETTING,
+				LAYOUT,
+				SENTENCES
+			].includes(name));
+	const read = new Map(
+		await Promise.all(
+			files
+				.filter((file) => readsText(file.name))
+				.map(async (file) => [file.name, await file.text()] as const)
+		)
+	);
+	const text = async (file: { name: string }) => read.get(file.name)!;
 	for (const file of files) {
 		// An interrupted write leaves the file it created empty (issue #45): no file, so a derived
 		// sound is made again and a card plays the video instead.
 		if (file.size === 0 && isPlayable(file.name)) continue;
 		if (file.name === SOUND_ONLY) found.sound = file;
 		else if (isPlayable(file.name)) found.media = file;
-		else if (isSubtitle(file.name)) found.cues = parseSubtitles(await file.text());
-		else if (isTranslation(file.name)) found.translation = parseSubtitles(await file.text());
-		else if (file.name === 'meta.json') found.meta = JSON.parse(await file.text());
-		else if (file.name === QUICK_ENGLISH) found.quick = JSON.parse(await file.text());
-		else if (file.name === RECUT_ENGLISH) found.recut = JSON.parse(await file.text());
-		else if (file.name === TRACKS) manifest = JSON.parse(await file.text());
-		else if (file.name === ENGLISH_SETTING) found.english = JSON.parse(await file.text());
-		else if (isTrack(file.name)) texts.set(file.name, await file.text());
-		else if (file.name === LAYOUT) layout = JSON.parse(await file.text());
-		else if (file.name === SENTENCES) runs = JSON.parse(await file.text());
+		else if (isSubtitle(file.name)) found.cues = parseSubtitles(await text(file));
+		else if (isTranslation(file.name)) found.translation = parseSubtitles(await text(file));
+		else if (file.name === 'meta.json') found.meta = JSON.parse(await text(file));
+		else if (file.name === QUICK_ENGLISH) found.quick = JSON.parse(await text(file));
+		else if (file.name === RECUT_ENGLISH) found.recut = JSON.parse(await text(file));
+		else if (file.name === TRACKS) manifest = JSON.parse(await text(file));
+		else if (file.name === ENGLISH_SETTING) found.english = JSON.parse(await text(file));
+		else if (isTrack(file.name)) texts.set(file.name, await text(file));
+		else if (file.name === LAYOUT) layout = JSON.parse(await text(file));
+		else if (file.name === SENTENCES) runs = JSON.parse(await text(file));
 	}
 	found.layout = layoutOf(layout, runs);
 	// The sound alone, downloaded again after its video was lost (media/redownload.ts), plays.

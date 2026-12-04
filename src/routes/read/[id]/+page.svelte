@@ -688,12 +688,15 @@
 		loading = true;
 		problem = null;
 		try {
+			// The video's files are read beside the storage calls, not after them (2026-12-04).
+			const stored = loadMedia(id);
+			stored.catch(() => {});
 			const { repository } = await session();
 			const loaded = await repository.getDocument(id);
 			document = await bringUpToDate(repository, loaded);
 			states = await repository.getStates(lexemesIn(document));
 			await readMemory(lexemesIn(document));
-			let found = await loadMedia(id);
+			let found = await stored;
 			// No video, or only its sound in its place (loadMedia): Termux may still have the bundle.
 			if (found && (!found.media || found.media === found.sound) && (await findVideo(id)))
 				found = await loadMedia(id);
