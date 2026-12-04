@@ -234,16 +234,51 @@ describe('a set stored before the rewatch strengths (issue #6)', () => {
 		expect(() => checkParameterSet(stored)).not.toThrow();
 	});
 
-	it('is fitted onwards into a set with the rewatch strengths, from where they start', () => {
+	it('is fitted onwards into a set with every later strength, from where they start', () => {
 		const set = baselineSet([...default_w], 0.9);
-		expect(set.model).toBe('fit-2');
-		expect(set.strengths).toMatchObject({ rewatchDiscount: 0.5, rewatchHalfLife: 14 });
+		expect(set.model).toBe('fit-3');
+		expect(set.strengths).toMatchObject({
+			rewatchDiscount: 0.5,
+			rewatchHalfLife: 14,
+			cardStability: 1
+		});
 		expect(() => checkParameterSet(set)).not.toThrow();
 		const fitted = fit(simulate(truth, 20), stored as ParameterSet, Infinity, {
 			iterations: 1,
 			gammas: [1]
 		}).set;
-		expect(fitted.model).toBe('fit-2');
+		expect(fitted.model).toBe('fit-3');
 		expect(fitted.strengths.rewatchHalfLife).toBeCloseTo(14, 0);
+		expect(fitted.strengths.cardStability).toBeCloseTo(1, 0);
+	});
+});
+
+describe("a fit-2 set (the reader's in force on 2026-12-04)", () => {
+	const stored = {
+		id: '48f665d9',
+		model: 'fit-2',
+		weights: [
+			0.001, 3.8234974130772637, 21.751185331759178, 23.46410776859659, 6.38850870789952,
+			0.7840875778600759, 2.5433590085704947, 0.07113326709789364, 2.212416659236686,
+			0.278421740784855, 1.1463637936495343, 1.4568089972092688, 0.03285870898380204,
+			0.14704618642943526, 1.6450340195864928, 0.31333527841677233, 2.472726133332307,
+			0.9358657385594569, 0.34810036931660343, 0.2803685966286502, 0.1644055418591579
+		],
+		strengths: {
+			seenReading: 1.1739380781029807,
+			seenListening: 0.9999653832140593,
+			tapStability: 1.0845212273752165,
+			rewatchDiscount: 0.47718048382681466,
+			rewatchHalfLife: 13.985557206389643
+		},
+		falseSuccess: 0.06933224895500031,
+		falseFailure: 0.02035555509463027,
+		retention: 0.8999999761581421
+	};
+
+	it('is still accepted under its own id, and refused with a fit-3 strength added', () => {
+		expect(() => checkParameterSet(stored)).not.toThrow();
+		const added = { ...stored, strengths: { ...stored.strengths, cardStability: 1 } };
+		expect(() => checkParameterSet(added)).toThrow(/strengths/);
 	});
 });

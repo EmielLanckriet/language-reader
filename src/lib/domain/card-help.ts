@@ -13,6 +13,15 @@ export interface CardHelp {
 	sentenceShown: boolean;
 	/** Each recording played, with the face it was first played on; `{}` when none was. */
 	heard: { sentence?: Face; word?: Face };
+	/**
+	 * Milliseconds on the front (to Show answer, or to the grade if it was never pressed) and on the
+	 * back: how long an answer took, which predicted the next review (2026-12-04 analysis, from
+	 * the gaps between answers). Recorded, not yet used by memory.
+	 */
+	frontMs?: number;
+	backMs?: number;
+	/** The app was hidden while the card was up: its times include time away. */
+	away?: true;
 }
 
 export function heardOn(

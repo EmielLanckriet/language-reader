@@ -27,3 +27,9 @@ closes (`recorder.ts` `closed`), so it needs no record of its own and an undone 
 Rejected: a per-video rating outside sessions (the same video sounds different on different days,
 and the session is where the question is already asked); a reason for every tap, required (taps
 must stay one gesture).
+
+## Note 2026-12-04: the tap-reason chips are gone
+
+2 of 1,081 taps since 2026-10-16 carried a reason, so the chips cost a row on every sheet for no
+data. Removed from `StateMenu`; a stored reason stays valid (`TAP_REASONS` still validates it). The
+follow-without-picture question stays (answered for 23 of 71 listen-only sessions).

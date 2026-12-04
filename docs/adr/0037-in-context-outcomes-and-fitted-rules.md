@@ -53,3 +53,22 @@ longer counts towards a known card (ADR-0039). Taps are unchanged: Again is alre
 failure. A stored `fit-1` set keeps its id and runs with the guesses; new sets are `fit-2`, so the
 Anki baseline's id changes and a set fitted against it before this must be fitted again. Until enough rewatched
 outcomes exist, the prior keeps `h` near its guess.
+
+## Amendment 2026-12-04: a card factor (`fit-3`)
+
+Cards passed 79% where 86% was predicted, nearly uniformly; drills, cards inside the video just
+watched, as predicted (−1.5 points). Recalling a bare word is harder than understanding it in a
+line, and one reading memory serves both. A card answer, not a drill's, is now predicted with
+`cardStability · S` (`RuleStrengths.cardStability`, fitted, prior centre 1, σ 0.3, bounds 0.2–1.5),
+and the reading memory's due date, which is what Cards schedules by, uses the same factor. Reading
+predictions and the memory's stability are unchanged. Fitted on the 2026-12-04 export (before
+2026-11-18, scored after): 0.58; later card log loss −0.008 (−0.014 to −0.003) against a fit-2
+refit on the same data, reading in context no different. Under it, 525 active words were due at
+once where 89 were. A stored `fit-1` or `fit-2` set keeps its id and runs with factor 1.
+
+Tried for `fit-3` and left out, as both predicted later outcomes no better or worse: a seen word in
+a document the word had not been met in counting more (fitted 0.95, i.e. no), although how many
+documents a word was met in does predict understanding beyond FSRS (#29); and a per-video offset
+on in-context outcomes (later in-context +0.004, worse: later videos are mostly new). Exposures and
+taps now carry their document in the history and the learning-data export, for analyses only.
+Script: `scripts/analysis-29/compare-fits.mjs`.

@@ -102,6 +102,7 @@ export function validateDataset(value: unknown): asserts value is TuningDataset 
 				if (positions.has(position)) throw new Error('Duplicate history position.');
 				positions.add(position);
 				if (event.sessionId !== undefined) integer(event.sessionId);
+				if (event.documentId !== undefined) integer(event.documentId);
 				if (event.modality !== undefined && !MODALITIES.includes(event.modality as string))
 					throw new Error('Invalid modality.');
 				if (event.textVisible !== undefined && typeof event.textVisible !== 'boolean')

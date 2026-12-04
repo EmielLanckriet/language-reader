@@ -20,6 +20,8 @@ export interface PreparedStep {
 	rewatchDays?: number;
 	/** Scored here: a card answer or an in-context observation. */
 	type?: 'card' | 'in-context';
+	/** A hardcore drill's grade: not a card, for `cardStability`. */
+	drill?: true;
 }
 
 export interface PreparedSkill {
@@ -58,7 +60,12 @@ export function prepare(history: WordHistory): PreparedSkill[] {
 				grade: e.rating as 1 | 2 | 3 | 4,
 				...(e.from ? { from: e.from } : {}),
 				...(e.rewatchDays === undefined ? {} : { rewatchDays: e.rewatchDays }),
-				...(e.review ? { type: 'card' as const } : e.context ? { type: 'in-context' as const } : {})
+				...(e.review
+					? { type: 'card' as const }
+					: e.context
+						? { type: 'in-context' as const }
+						: {}),
+				...(e.hardcore ? { drill: true as const } : {})
 			}))
 		};
 	});
@@ -102,6 +109,7 @@ export function replay(
 							: now - last < DAY_MS
 								? 'short-delay'
 								: undefined;
+				const factor = step.type === 'card' && !step.drill ? (rule?.cardStability ?? 1) : 1;
 				observe({
 					type: step.type,
 					skill,
@@ -110,7 +118,11 @@ export function replay(
 					// Whole 24-hour days for a prediction, as ts-fsrs's get_retrievability counts them.
 					probability: excluded
 						? null
-						: retrievability(w, Math.max(Math.floor((now - last!) / DAY_MS), 0), memory!.stability),
+						: retrievability(
+								w,
+								Math.max(Math.floor((now - last!) / DAY_MS), 0),
+								memory!.stability * factor
+							),
 					...(excluded ? { excluded } : {})
 				});
 			}

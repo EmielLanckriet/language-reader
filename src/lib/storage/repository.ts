@@ -1736,7 +1736,8 @@ export class Repository {
 		});
 		const events: HistoryEvent[] = queryRows(
 			this.db,
-			`SELECT e.kind, e.session_id, s.modality, e.text_visible, e.detail, e.at, e.device_id, e.device_seq
+			`SELECT e.kind, e.session_id, s.modality, e.text_visible, e.detail, e.at, e.device_id, e.device_seq,
+              e.document_id
        FROM encounter e LEFT JOIN session s ON s.id = e.session_id
        WHERE e.lexeme_id = ? AND e.kind IN ('lookup', 'check', 'review')
          AND (e.session_id IS NULL OR e.session_id NOT IN (${WITHDRAWN}))`,
@@ -1744,6 +1745,7 @@ export class Repository {
 		).map((row) => ({
 			...ordered(row),
 			...optional(row),
+			...(row.document_id === null ? {} : { documentId: Number(row.document_id) }),
 			kind: String(row.kind),
 			detail: JSON.parse(String(row.detail))
 		}));
@@ -1801,6 +1803,7 @@ export class Repository {
 				grouped.set(key, {
 					...ordered(row),
 					...optional(row),
+					documentId: Number(row.document_id),
 					helped,
 					...(days === undefined ? {} : { rewatchDays: days })
 				} as Exposure);

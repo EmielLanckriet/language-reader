@@ -19,15 +19,25 @@ import type { Skill } from './encounter';
 import { clockAmbiguous, validateDataset, type TuningDataset } from './tuning';
 import { CLAMP_PARAMETERS, default_w, W17_W18_Ceiling } from 'ts-fsrs';
 
-/** `fit-2` added the rewatch strengths; a stored `fit-1` set keeps its id and uses their defaults. */
-export const MODEL = 'fit-2';
-const MODELS = ['fit-1', MODEL];
+/**
+ * `fit-2` added the rewatch strengths, `fit-3` the card factor; an older stored set keeps its id and
+ * uses their defaults. (A new-document strength and per-video offsets were tried for `fit-3` on
+ * 2026-12-04 and predicted later outcomes no better, or worse: left out.)
+ */
+export const MODEL = 'fit-3';
+const MODELS = ['fit-1', 'fit-2', MODEL];
+/** Strengths each model carries beyond `fit-1`'s three. */
+const EXTRAS: Record<string, string[]> = {
+	'fit-1': [],
+	'fit-2': ['rewatchDiscount', 'rewatchHalfLife'],
+	'fit-3': ['rewatchDiscount', 'rewatchHalfLife', 'cardStability']
+};
 /** Fewer later outcomes of a type than this, and no verdict is given (spec assumption). */
 export const MIN_OUTCOMES = 100;
 
 export interface ParameterSet {
 	id: string;
-	model: 'fit-1' | typeof MODEL;
+	model: 'fit-1' | 'fit-2' | typeof MODEL;
 	weights: number[];
 	strengths: RuleStrengths;
 	/** P(observed understood) = falseSuccess + (1 − falseSuccess − falseFailure) · recall. */
@@ -45,9 +55,9 @@ export interface FitWord {
 /** fsrs-rs's per-weight prior spread for FSRS-6 (training_v6.rs), then the seven extras'. */
 const SIGMA = [
 	6.43, 9.66, 17.58, 27.85, 0.57, 0.28, 0.6, 0.12, 0.39, 0.18, 0.33, 0.3, 0.09, 0.16, 0.57, 0.25,
-	1.03, 0.31, 0.32, 0.14, 0.27, 0.5, 0.5, 0.5, 0.05, 0.05, 0.25, 10
+	1.03, 0.31, 0.32, 0.14, 0.27, 0.5, 0.5, 0.5, 0.05, 0.05, 0.25, 10, 0.3
 ];
-const EXTRA_CENTRE = [1, 1, 1, 0.1, 0.05, REWATCH.rewatchDiscount, REWATCH.rewatchHalfLife];
+const EXTRA_CENTRE = [1, 1, 1, 0.1, 0.05, REWATCH.rewatchDiscount, REWATCH.rewatchHalfLife, 1];
 const BOUNDS = [
 	...(CLAMP_PARAMETERS(W17_W18_Ceiling, true) as [number, number][]),
 	[0, 2],
@@ -56,12 +66,14 @@ const BOUNDS = [
 	[0, 0.4],
 	[0, 0.4],
 	[0, 1],
-	[1, 365]
+	[1, 365],
+	[0.2, 1.5]
 ];
 
 function vectorOf(set: ParameterSet): number[] {
 	const { seenReading, seenListening, tapStability } = set.strengths;
 	const { rewatchDiscount, rewatchHalfLife } = { ...REWATCH, ...set.strengths };
+	const { cardStability = 1 } = set.strengths;
 	return [
 		...set.weights,
 		seenReading,
@@ -70,7 +82,8 @@ function vectorOf(set: ParameterSet): number[] {
 		set.falseSuccess,
 		set.falseFailure,
 		rewatchDiscount,
-		rewatchHalfLife
+		rewatchHalfLife,
+		cardStability
 	];
 }
 
@@ -80,7 +93,8 @@ function strengthsOf(v: number[]): RuleStrengths {
 		seenListening: v[22],
 		tapStability: v[23],
 		rewatchDiscount: v[26],
-		rewatchHalfLife: v[27]
+		rewatchHalfLife: v[27],
+		cardStability: v[28]
 	};
 }
 
@@ -123,8 +137,8 @@ export function checkParameterSet(value: unknown): asserts value is ParameterSet
 	if (!MODELS.includes(set.model as string)) fail(`not a ${MODEL} set`);
 	if (!Array.isArray(set.weights) || set.weights.length !== 21) fail('not 21 weights');
 	if (!set.strengths || typeof set.retention !== 'number') fail('missing fields');
-	const rewatch = ['rewatchDiscount', 'rewatchHalfLife'].filter((k) => k in set.strengths!);
-	if (rewatch.length !== (set.model === MODEL ? 2 : 0)) fail(`not the strengths of ${set.model}`);
+	const present = EXTRAS[MODEL].filter((k) => k in set.strengths!);
+	if (present.join() !== EXTRAS[set.model!].join()) fail(`not the strengths of ${set.model}`);
 	const vector = vectorOf(set as ParameterSet);
 	if (!vector.every((x, i) => Number.isFinite(x) && x >= BOUNDS[i][0] && x <= BOUNDS[i][1]))
 		fail('a number outside its bounds');
@@ -135,7 +149,7 @@ export function checkParameterSet(value: unknown): asserts value is ParameterSet
 /** Today's rule as a parameter set: these weights, every strength 1, no noise, the rewatch guesses. */
 export function baselineSet(weights: number[], retention: number): ParameterSet {
 	return setOf(
-		[...weights, 1, 1, 1, 0, 0, REWATCH.rewatchDiscount, REWATCH.rewatchHalfLife],
+		[...weights, 1, 1, 1, 0, 0, REWATCH.rewatchDiscount, REWATCH.rewatchHalfLife, 1],
 		retention
 	);
 }

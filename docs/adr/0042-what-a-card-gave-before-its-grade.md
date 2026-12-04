@@ -27,3 +27,12 @@ the drill spreads it into its review's detail. No migration: JSON detail. Tests:
 Not recorded: how often or how long a recording played (first face is what decides "helped");
 the English, which only shows after Show answer. Rejected: a separate encounter per play (more
 rows to keep in step with the grade, for no question that needs them yet).
+
+## Note 2026-12-04: how long the answer took
+
+The gap between consecutive answers separated pass rates from 97% (under 3 s) to 51% (over 30 s),
+and a slow Good predicted the word's next card 7–9 points worse than FSRS did (issue #29 analysis).
+`CardHelp` now also carries `frontMs` (card up → Show answer, or → grade if never pressed),
+`backMs` (Show answer → grade) and `away` (the app was hidden meanwhile, so the times include time
+away). `CardFace` is keyed per card on both pages, so its creation is when the card went up.
+Recorded only; a rule that reads a slow Good as weaker waits for weeks of these.

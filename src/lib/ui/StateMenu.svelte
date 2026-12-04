@@ -32,8 +32,7 @@
 		readings,
 		joinRefused,
 		onjoin,
-		onsplit,
-		reasons = false
+		onsplit
 	}: {
 		word: string;
 		sentence?: string;
@@ -62,19 +61,9 @@
 		/** Correcting the segmentation (spec 004); absent where there is nothing stored to correct. */
 		onjoin?: () => void;
 		onsplit?: (at: number) => void;
-		/** Offer why the word was tapped (ADR-0043): where the tap is recorded as a lookup. */
-		reasons?: boolean;
 	} = $props();
-
-	const REASONS: { value: TapReason; label: string }[] = [
-		{ value: 'unknown', label: 'Didn’t know it' },
-		{ value: 'sense', label: 'Checking the meaning here' },
-		{ value: 'split', label: 'Wrongly split' },
-		{ value: 'misheard', label: 'Misheard' },
-		{ value: 'subtitles', label: 'Subtitles wrong' },
-		{ value: 'curious', label: 'Just curious' }
-	];
-	let reason = $state<TapReason | undefined>();
+	// No reason chips any more: 2 of 1,081 taps had one (ADR-0043 note, 2026-12-04). Old reasons stay
+	// valid in the history.
 
 	let refusal = $state<string | null>(null);
 	const splits = $derived.by(() => {
@@ -128,14 +117,13 @@
 
 <svelte:window
 	onkeydown={(event) => {
-		if (event.key === 'Escape') onclose(reason);
+		if (event.key === 'Escape') onclose();
 	}}
 />
 
 <!-- Clicking the backdrop dismisses. The button is the accessible way to do the same thing. -->
 <div class="backdrop">
-	<button class="dismiss" onclick={() => onclose(reason)} aria-label="Close without marking"
-	></button>
+	<button class="dismiss" onclick={() => onclose()} aria-label="Close without marking"></button>
 
 	<div class="sheet" role="dialog" aria-modal="true" aria-label="Mark {word}">
 		<!-- Compact on purpose: in full screen the phone is in landscape, about 380 px tall, and a
@@ -161,7 +149,7 @@
 					<p class="muted">{error.message}</p>
 				{/await}
 			</div>
-			<button class="icon close" onclick={() => onclose(reason)} aria-label="Cancel" title="Close"
+			<button class="icon close" onclick={() => onclose()} aria-label="Cancel" title="Close"
 				>✕</button
 			>
 		</div>
@@ -176,20 +164,8 @@
 		{#if marking}
 			{#if lexemeId !== undefined}<StatusButtons
 					{lexemeId}
-					onchanged={(status) => onchoose(status, reason)}
+					onchanged={(status) => onchoose(status)}
 				/>{/if}
-			{#if reasons}
-				<p class="muted small">Why did you tap? (optional)</p>
-				<div class="reasons">
-					{#each REASONS as option (option.value)}<button
-							class="chip"
-							class:chosen={reason === option.value}
-							aria-pressed={reason === option.value}
-							onclick={() => (reason = reason === option.value ? undefined : option.value)}
-							>{option.label}</button
-						>{/each}
-				</div>
-			{/if}
 		{:else}
 			<p class="muted small">You can mark words once the transcript is complete.</p>
 		{/if}
@@ -237,20 +213,6 @@
 </div>
 
 <style>
-	.reasons {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem;
-		margin-bottom: 0.5rem;
-	}
-	.reasons .chip {
-		font-size: 0.85rem;
-		padding: 0.25rem 0.6rem;
-	}
-	.reasons .chosen {
-		border-color: var(--accent);
-		background: var(--accent-soft);
-	}
 	.backdrop {
 		position: fixed;
 		inset: 0;

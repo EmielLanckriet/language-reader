@@ -33,7 +33,8 @@ const step = fc.record({
 	textVisible: fc.boolean(),
 	helped: fc.boolean(),
 	rewatchDays: fc.option(fc.double({ min: 0, max: 200, noNaN: true }), { nil: undefined }),
-	answer: fc.constantFrom('all', 'all', 'some', null)
+	answer: fc.constantFrom('all', 'all', 'some', null),
+	drill: fc.boolean()
 });
 
 const seed = fc.record({
@@ -62,7 +63,11 @@ function historyOf(steps: ValueOf<typeof step>[], imported?: ValueOf<typeof seed
 		const modality = s.media ? ('media' as const) : ('reading' as const);
 		const textVisible = s.media ? s.textVisible : undefined;
 		if (s.kind === 'review')
-			h.events.push({ ...ordered, kind: 'review', detail: { skill: 'reading', grade: s.grade } });
+			h.events.push({
+				...ordered,
+				kind: 'review',
+				detail: { skill: 'reading', grade: s.grade, ...(s.drill ? { hardcore: 'drill' } : {}) }
+			});
 		else if (s.kind === 'lookup')
 			h.events.push({
 				...ordered,
@@ -92,7 +97,8 @@ const strengths = fc.record({
 	seenListening: fc.double({ min: 0, max: 2, noNaN: true }),
 	tapStability: fc.double({ min: 0.2, max: 5, noNaN: true }),
 	rewatchDiscount: fc.double({ min: 0, max: 1, noNaN: true }),
-	rewatchHalfLife: fc.double({ min: 1, max: 180, noNaN: true })
+	rewatchHalfLife: fc.double({ min: 1, max: 180, noNaN: true }),
+	cardStability: fc.double({ min: 0.2, max: 1.5, noNaN: true })
 });
 
 describe('the fit replay', () => {
@@ -134,7 +140,12 @@ describe('the fit replay', () => {
 				parameters,
 				(steps, imported, p) => {
 					const h = historyOf(steps, imported);
-					const neutral = { seenReading: 1, seenListening: 1, tapStability: 1 };
+					const neutral = {
+						seenReading: 1,
+						seenListening: 1,
+						tapStability: 1,
+						cardStability: 1
+					};
 					expect(memoryOf(h, p, neutral)).toEqual(memoryOf(h, p));
 				}
 			)

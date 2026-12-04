@@ -43,6 +43,8 @@ export interface Mark extends Ordered {
 export interface HistoryEvent extends Ordered {
 	kind: string;
 	sessionId?: number;
+	/** Where a tap happened: recorded for analyses, not used by the rule. */
+	documentId?: number;
 	/** The session's kind: a drill's review comes from a `hardcore` session (spec 014). */
 	modality?: SessionKind;
 	textVisible?: boolean;
@@ -52,6 +54,7 @@ export interface HistoryEvent extends Ordered {
 /** A read or played stretch that covered one of this word's tokens. */
 export interface Exposure extends Ordered {
 	sessionId: number;
+	documentId?: number;
 	modality: SessionKind;
 	textVisible?: boolean;
 	/** Every occurrence the stretch covered was under shown English (helped.ts). */
@@ -99,6 +102,10 @@ export interface Evidence {
  *
  * In a sentence seen `days` before (issue #6, `fit-2`), a seen word counts `1 − d · 2^(−days / h)`
  * of that, `d` the discount and `h` its half-life in days. A `fit-1` set has neither: the defaults.
+ *
+ * `fit-3` (2026-12-04 analysis): a card answer, not a drill's, is predicted and scheduled with
+ * `cardStability` times the stability. Cards passed 79% where 86% was predicted, drills as
+ * predicted: recalling a bare word is harder than understanding it in a line. 1 when absent.
  */
 export interface RuleStrengths {
 	seenReading: number;
@@ -106,6 +113,7 @@ export interface RuleStrengths {
 	tapStability: number;
 	rewatchDiscount?: number;
 	rewatchHalfLife?: number;
+	cardStability?: number;
 }
 
 /** Guesses (the reader, 2026-10-08), where the fit starts and what a rule without them uses. */
@@ -328,7 +336,12 @@ function dueAfter(f: FSRS, from: Date, stability: number): Date {
 	return new Date(from.getTime() + days * DAY_MS);
 }
 
-function seededCard(f: FSRS, seed: AnkiSeed): Card {
+/** The share of its stability a card is scheduled and predicted with (fit-3; 1 before). */
+function cardFactor(strengths?: RuleStrengths): number {
+	return strengths?.cardStability ?? 1;
+}
+
+function seededCard(f: FSRS, seed: AnkiSeed, factor = 1): Card {
 	const last = new Date(seed.lastReview);
 	return {
 		...createEmptyCard(last),
@@ -336,7 +349,7 @@ function seededCard(f: FSRS, seed: AnkiSeed): Card {
 		difficulty: seed.difficulty,
 		state: State.Review,
 		last_review: last,
-		due: dueAfter(f, last, seed.stability),
+		due: dueAfter(f, last, seed.stability * factor),
 		reps: 1
 	};
 }
@@ -350,7 +363,7 @@ function fold(
 	rule: { strengths?: RuleStrengths; skill: Skill },
 	applied?: (evidence: Evidence, card: Card) => void
 ): Card | undefined {
-	let card = skill.seed ? seededCard(f, skill.seed) : undefined;
+	let card = skill.seed ? seededCard(f, skill.seed, cardFactor(rule.strengths)) : undefined;
 	let latest = card?.last_review?.getTime() ?? -Infinity;
 	let dated = skill.seed?.dateKnown ?? true;
 	for (const evidence of skill.evidence) {
@@ -373,7 +386,11 @@ function fold(
 			: card.stability;
 		// Only a strength other than 1 touches the stability, so a fresh sentence stays exactly ts-fsrs's.
 		card.stability = adjusted;
-		card.due = dueAfter(f, now, card.stability);
+		card.due = dueAfter(
+			f,
+			now,
+			card.stability * (rule.skill === 'reading' ? cardFactor(rule.strengths) : 1)
+		);
 		dated = true;
 		applied?.(evidence, card);
 	}
@@ -426,7 +443,15 @@ export function reviewPredictions(
 					at: evidence.at,
 					skill,
 					rating: evidence.rating,
-					probability: excluded ? null : f.get_retrievability(card!, now, false),
+					probability: excluded
+						? null
+						: f.get_retrievability(
+								evidence.review && !evidence.hardcore
+									? { ...card!, stability: card!.stability * cardFactor(strengths) }
+									: card!,
+								now,
+								false
+							),
 					seeded: found[skill].seed !== undefined,
 					...(excluded ? { excluded } : {})
 				});

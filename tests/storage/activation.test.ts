@@ -59,7 +59,8 @@ function fitted(comparedWith: string, applicable = true): ParameterSet & Record<
 			seenListening: 1,
 			tapStability: 3,
 			rewatchDiscount: 0.3,
-			rewatchHalfLife: 20
+			rewatchHalfLife: 20,
+			cardStability: 0.7
 		},
 		falseSuccess: 0.1,
 		falseFailure: 0.05,

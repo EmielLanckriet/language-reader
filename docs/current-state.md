@@ -36,7 +36,8 @@ wiped on 2026-11-04 (#54). The PWA keeps deploying for other devices.
   A video whose file is gone (only its sound, or nothing) offers "Download the video again" on its
   page: Termux downloads it and it goes into the same document; its sound alone plays meanwhile.
 - **Memory.** Every encounter feeds reading and listening memory (FSRS, personally fitted under
-  More → Cards → Learning data). Anki is a read-only seed.
+  More → Cards → Learning data; cards scheduled at a fitted share of the reading stability). Anki
+  is a read-only seed.
 - **Word status** (spec 019): retired, active or ignored, stored apart from memory. A word becomes
   active at 14 days' reading stability or its first Cards review; only the reader retires or
   ignores.
@@ -75,6 +76,12 @@ in logcat). The word list (#47) shows its first rows of 4529 words in 3.2 s.
 
 ## Deployed, waiting for a phone check
 
+- Cards scheduled for recall (2026-12-04, ADR-0037 `fit-3`): a fitted card factor predicts and
+  schedules cards at 0.58 × the reading stability (cards passed 79% against 86% predicted).
+  Takes effect when the set `fit-3-set.json` (d3bfd664, in the 2026-12-04 analysis folder) is
+  imported: ~525 cards due at once instead of 89. Also: card answer times recorded (`frontMs`,
+  `backMs`, `away`; ADR-0042), tap-reason chips removed (ADR-0043). Check: a review's detail has
+  the times, the word sheet has no chips, Learning data accepts the set.
 - #62 (2026-11-26): a card shows its line as the player does: joined, cut and timed by hand, with
   that line's English, "Edited by you" included (4 of 7 videos had cards with no human English;
   都挺好 1: 0 → 592 of 607 lines). The quick translator's status shows where it fills in.

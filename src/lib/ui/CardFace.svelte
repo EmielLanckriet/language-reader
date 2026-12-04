@@ -42,6 +42,14 @@
 	// svelte-ignore state_referenced_locally
 	let english = $state<string | undefined>(sentence?.translation);
 	let revealed = $state(false);
+	// How long the answer took (CardHelp.frontMs/backMs): from when this card was put up.
+	const shownAt = performance.now();
+	let revealedAt: number | undefined;
+	let away = false;
+	function reveal() {
+		revealed = true;
+		revealedAt = performance.now();
+	}
 	let heard: CardHelp['heard'] = {};
 	let audio: CardAudio | undefined;
 	let playing = $state(false);
@@ -64,7 +72,12 @@
 			void prepareExample(shown).catch((error) => {
 				if (alive) audioProblem = String(error);
 			});
+		const hidden = () => {
+			if (document.visibilityState === 'hidden') away = true;
+		};
+		document.addEventListener('visibilitychange', hidden);
 		return () => {
+			document.removeEventListener('visibilitychange', hidden);
 			alive = false;
 			audio?.dispose();
 			quick?.stop();
@@ -154,7 +167,14 @@
 
 	function grade(value: 1 | 2 | 3 | 4) {
 		audio?.stop();
-		ongrade(value, shown, { sentenceShown: shown !== undefined, heard });
+		const now = performance.now();
+		ongrade(value, shown, {
+			sentenceShown: shown !== undefined,
+			heard,
+			frontMs: Math.round((revealedAt ?? now) - shownAt),
+			...(revealedAt === undefined ? {} : { backMs: Math.round(now - revealedAt) }),
+			...(away ? { away: true as const } : {})
+		});
 	}
 
 	function setStatus(status: 'retired' | 'ignored') {
@@ -229,7 +249,7 @@
 					>{/each}
 			</div>
 		{:else}
-			<button class="reveal" onclick={() => (revealed = true)}>Show answer</button>
+			<button class="reveal" onclick={reveal}>Show answer</button>
 		{/if}
 	</div>
 </section>

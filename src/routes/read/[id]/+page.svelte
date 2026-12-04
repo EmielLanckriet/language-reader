@@ -1120,7 +1120,6 @@
 			ontranslate={() =>
 				recorder?.translation(undefined, 'google-translate', sentenceRange(chosen!))}
 			onclose={menuClosed}
-			reasons={recorder !== undefined}
 		/>
 	{/if}
 
