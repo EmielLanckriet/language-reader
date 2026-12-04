@@ -91,6 +91,12 @@ the edited English (#62: English on 10 of 10 drill cards), and a shadowing take 
 on 2.0 s after the line's end pauses the video (#61: three takes, 2.02–2.04 s; not with
 headphones). Line 94 of that episode's edited English ends in a stray "[" (data, not code).
 
+Progress, the library and start-up (#1, 454eca5): the study overview sums the week where it is
+stored and keeps only the 50 latest sessions (the full list is under More). Test copy, 7 runs,
+medians: Library tab 1.44 → 0.43 s, Progress shown 1.86 → 0.48 s, reload 2.75 → 1.60 s, cold start
+4.77 → 3.78 s. Still slower than in October's browser app: Cards 0.84 s (0.35), opening a video
+1.37 s (0.65–1.05); Progress settles at ~2.3 s behind the 1.2 MB word list.
+
 ## Deployed, waiting for a phone check
 
 - Recording for shadowing (2026-11-16, [spec](shadowing-recording-spec.md)): ⋯ → ● Recording for
