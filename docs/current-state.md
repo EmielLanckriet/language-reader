@@ -63,27 +63,17 @@ wiped on 2026-11-04 (#54). The PWA keeps deploying for other devices.
   at the very top under ← and ⛶ with the session progress under it; an empty status box no
   longer draws across the video. Confirmed by the reader on the phone.
 
+## Checked on the phone, 2026-12-04
+
+In the native test copy loaded with that morning's database (daily app updated the same day):
+Clean up cards (#59: 3.2 s to open on 1044 rare active words, 33 ignore, 30 retire, 981 to judge;
+Apply 0.9 s, Undo restores), hardcore's "In at least N lines" (#49: Boonies 206 → 7 words at 3),
+Copy line after a real long press with no system selection (#64), "Just listened to it" writing
+the listened mark and the Progress video line (#63), the stage buttons, the line editor with its
+Line/End timing, and the re-cut English with tap-a-word editing. Card speech played (speaker route
+in logcat). The word list (#47) shows its first rows of 4529 words in 3.2 s.
+
 ## Deployed, waiting for a phone check
-
-- #59 (2026-12-04): More → Cards → Clean up cards, the 2026-11-12 hand cleanup made repeatable.
-  Active words outside the top 4000: not in CC-CEDICT or a number → Ignore, reading stability
-  ≤ 14 days → Retire, both ticked; the rest folded away to tick by hand; Apply writes all in one
-  transaction, Undo makes them active again. On the 2026-11-08 copy: 1131 rare active words, 79
-  ignore, 44 retire, 1008 left to judge, among them dictionary words that are junk here (和数, 了当,
-  光头强): CC-CEDICT has them. Checked in Chrome (`cleanup`), not on the phone.
-- #49 (2026-12-04): hardcore's word filter counts separate lines, as the library's "recur" does
-  ("In at least 3 lines" = what it calls recurring). The reported zero was right: the session
-  before had drilled those words. Restored copies leave stale word ids in old hardcore plans: #65.
-- #64 (2026-12-03): the line editor has Copy line (the line's Chinese), to ask about a sentence
-  elsewhere; Android's own long-press selection was what the reader used, and it collided with the
-  long press that opens the editor. The editor no longer takes system selection or its menu. The
-  freeze itself was not reproduced (25 long presses and 10 mixed rounds in the native test copy on a
-  610-line video: no long tasks, no frame stalls, heap flat); the app had then run for four days.
-
-- #63 (2026-11-27): a video's question offers "Just listened to it" beside "Just watched it"; both
-  also write the session's engagement mark (watched/listened), and Progress shows the week's video
-  time as watched · listened · other (that Progress line only from 2026-12-03, da26340). Past "Just watched it" sessions were marked: 2026-11-26's
-  evening as watched, the rest as listened. Not marked: studied, shadowed, unanswered.
 
 - #62 (2026-11-26): a card shows its line as the player does: joined, cut and timed by hand, with
   that line's English, "Edited by you" included (4 of 7 videos had cards with no human English;
@@ -99,19 +89,11 @@ wiped on 2026-11-04 (#54). The PWA keeps deploying for other devices.
   stored. Made for headphones: the microphone runs without echo cancellation, so on the speaker
   the video is in the take. Call mode (echo cancellation) was tried and rejected: a muffled, quiet
   voice and +0.3 s before the line starts. Checked on the phone over CDP; not with headphones.
-- The video stage's buttons beside the line (2026-11-15): ◀ ↻ ▶ ❚❚ left, EN and speed right, ☰
-  and the English setting behind ⋯, English hidden until EN; checked in Chrome (`stage`), not on
-  the phone. Rearranging them yourself is #60.
-- Re-cut human English and the tap-a-word English editor (2026-11-10): checked in Chrome
-  (`tracks`, `lineeditor`), not on the phone;
-  the 非诚勿扰 hand edits (none worked out) are to be removed then.
-- Download the video again (2026-11-08): checked in Chrome (`videoagain`), not installed on the
-  phone yet; ships with #58.
+- Download the video again (2026-11-08): installed, but offered only where the video's
+  `meta.json` survived (it holds the address), so none of the videos lost on 2026-11-08 offer it.
 
-- Editing lines by hand (ADR-0050): checked in Chrome at 390 px (`lineeditor`), not on the phone.
 - Termux downloads at 360p and keeps the video only inside its bundle (storage: the phone was 96% full).
 - Sessions under More; Finish asks like leaving.
-- The word list on Progress (#47); how long it takes with thousands of words is not measured.
 - An empty sound or video file counts as none (#45).
 - A drill card no longer waits on every drill ever made (#41).
 - The streak in study days (#38).
@@ -120,10 +102,12 @@ wiped on 2026-11-04 (#54). The PWA keeps deploying for other devices.
 
 ## Open
 
-- **Phone storage wiped again (#58, 2026-11-08)**: the native app's OPFS and caches went to 0
-  (96% full phone; `persist()` refused): every video folder, the Anki recordings, the models. The
-  database survived. Proposal in #58: media in the app's own files. Until then videos show as texts
-  and cards have no sound; a stopgap in `reader.copyChain` keeps copies from dropping their media.
+- **Phone storage wiped again (#58, 2026-11-08)**: media now live in the app's own files
+  (`library/media`): on 2026-12-04 the daily app held 7 videos there (Boonies 53, 非诚勿扰 54, 55,
+  都挺好 1–4), its browser storage only the speech model (134 MB, not persisted). Documents 27–31 and
+  38–52 lost video and `meta.json` together: they show as texts and cannot be downloaded again from
+  the app. Next: take their address from a Termux copy, or let the reader paste it.
+
 - **Native app**: videos still copied into app storage (one copy, read from Termux's, is next);
   not cross-origin isolated. 22 videos lost in the 2026-11-04 wipe: Termux no longer
   had their bundles. Full screen works again (#55): `FullscreenChromeClient.kt` wraps wry's
