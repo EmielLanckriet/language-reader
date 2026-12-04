@@ -97,6 +97,14 @@ medians: Library tab 1.44 → 0.43 s, Progress shown 1.86 → 0.48 s, reload 2.7
 4.77 → 3.78 s. Still slower than in October's browser app: Cards 0.84 s (0.35), opening a video
 1.37 s (0.65–1.05); Progress settles at ~2.3 s behind the 1.2 MB word list.
 
+Cards and opening a video (#1, 7a54feb, c1d1791; ADR-0051): the words met per document are kept in
+`met_word` (migration 007) instead of found from the whole history on each Cards visit, and a
+video's text files are read at once, beside the storage calls. Test copy, 7 runs, medians: Cards
+shown 0.84 → 0.46 s (0.41–0.48), video shown 1.37 → 0.95 s (0.86–1.03); library 0.41 s, Progress
+shown 0.45 s, reload 1.66 s, cold start 3.94 s (unchanged). Daily app installed 2026-12-04: the
+migration filled the same 12,606 pairs (4,604 words). Next, per ADR-0051: the Texts tab's word
+counts (~3.2 s of calls), then the study week.
+
 ## Deployed, waiting for a phone check
 
 - Recording for shadowing (2026-11-16, [spec](shadowing-recording-spec.md)): ⋯ → ● Recording for
