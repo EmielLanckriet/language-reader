@@ -48,7 +48,7 @@
 		'watch-after': true
 	});
 	let order = $state<Order>('frequency');
-	let minOccurrences = $state<number | null>(null);
+	let minLines = $state<number | null>(null);
 	let topRank = $state<number | null>(null);
 	let coverage = $state<number | null>(null);
 
@@ -118,7 +118,7 @@
 	});
 	const filters = $derived.by((): Filters => {
 		const chosen: Filters = {};
-		if (minOccurrences !== null && minOccurrences > 1) chosen.minOccurrences = minOccurrences;
+		if (minLines !== null && minLines > 1) chosen.minLines = minLines;
 		if (topRank !== null && topRank > 0) chosen.topRank = topRank;
 		if (coverage !== null && coverage > 0) chosen.coverage = Math.min(100, coverage) / 100;
 		return chosen;
@@ -227,8 +227,8 @@
 		<label><input type="radio" bind:group={order} value="frequency" /> Most frequent first</label>
 		<label><input type="radio" bind:group={order} value="story" /> In story order</label>
 		<label class="number"
-			>At least <input type="number" min="1" inputmode="numeric" bind:value={minOccurrences} /> times
-			in the fragment</label
+			>In at least <input type="number" min="1" inputmode="numeric" bind:value={minLines} /> lines of
+			the fragment (3: what the library calls recurring)</label
 		>
 		<label class="number"
 			>Among the <input type="number" min="1" inputmode="numeric" bind:value={topRank} /> most common

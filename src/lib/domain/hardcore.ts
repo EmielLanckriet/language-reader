@@ -24,7 +24,12 @@ export interface FragmentWord {
 }
 
 export interface Filters {
-	minOccurrences?: number;
+	/**
+	 * Only words in at least this many separate lines of the fragment: the library's measure of a
+	 * recurring word (shares.ts), so 3 there gives what it calls recurring (#49). Plans before
+	 * 2026-12-04 recorded `minOccurrences`, occurrences anywhere in the fragment.
+	 */
+	minLines?: number;
 	/** Only words among the `topRank` most common in general Chinese. */
 	topRank?: number;
 	/** The fewest words that bring the fragment's known running words to this share (0–1). */
@@ -125,16 +130,21 @@ export function drillWords(
 	const running = runningWords(lineRanges, fragment, tokens);
 	const count = new Map<LexemeId, number>();
 	const firstLine = new Map<LexemeId, number>();
+	const lines = new Map<LexemeId, number>();
+	const lastLine = new Map<LexemeId, number>();
 	for (const { lexemeId, line } of running) {
 		count.set(lexemeId, (count.get(lexemeId) ?? 0) + 1);
 		if (!firstLine.has(lexemeId)) firstLine.set(lexemeId, line);
+		// Running words come in line order: a new line for this word is one past its last.
+		if (lastLine.get(lexemeId) !== line) lines.set(lexemeId, (lines.get(lexemeId) ?? 0) + 1);
+		lastLine.set(lexemeId, line);
 	}
-	const { minOccurrences, topRank, coverage } = options.filters;
+	const { minLines, topRank, coverage } = options.filters;
 	// Map keys keep insertion order: story order is the order of first occurrence.
 	let story = [...firstLine.keys()].filter((id) => {
 		const word = words.get(id);
 		if (word === undefined || word.class === 'excluded') return false;
-		if (minOccurrences !== undefined && count.get(id)! < minOccurrences) return false;
+		if (minLines !== undefined && lines.get(id)! < minLines) return false;
 		if (topRank !== undefined && !((word.rank ?? Infinity) < topRank)) return false;
 		return true;
 	});

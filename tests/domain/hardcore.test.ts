@@ -334,10 +334,10 @@ describe('filtering the words (FR-005)', () => {
 				fc.double({ min: 0, max: 1, noNaN: true }),
 				([doc, fragment], x, y, z) => {
 					const all = filtered(doc, fragment, {});
-					for (const filters of [{ minOccurrences: x }, { topRank: y }, { coverage: z }])
+					for (const filters of [{ minLines: x }, { topRank: y }, { coverage: z }])
 						expect(subset(filtered(doc, fragment, filters), all)).toBe(true);
 					const at = (f: Filters) => filtered(doc, fragment, f);
-					expect(subset(at({ minOccurrences: x + 1 }), at({ minOccurrences: x }))).toBe(true);
+					expect(subset(at({ minLines: x + 1 }), at({ minLines: x }))).toBe(true);
 					expect(subset(at({ topRank: y }), at({ topRank: y + 100 }))).toBe(true);
 					expect(subset(at({ coverage: z / 2 }), at({ coverage: z }))).toBe(true);
 				}
@@ -345,7 +345,9 @@ describe('filtering the words (FR-005)', () => {
 		);
 	});
 
-	it('keeps exactly the occurrence and rank conditions', () => {
+	// Separate lines, as the library's recurring new words count them (#49): a word said twice in one
+	// line is in one line.
+	it('keeps exactly the line and rank conditions', () => {
 		fc.assert(
 			fc.property(
 				withFragment,
@@ -353,11 +355,11 @@ describe('filtering the words (FR-005)', () => {
 				fc.integer({ min: 0, max: 5000 }),
 				([doc, fragment], x, y) => {
 					const { words } = build(doc);
-					const inFragment = doc.lines.slice(fragment[0], fragment[1] + 1).flat();
-					const count = (id: number) => inFragment.filter((v) => v === id).length;
+					const inFragment = doc.lines.slice(fragment[0], fragment[1] + 1);
+					const lines = (id: number) => inFragment.filter((line) => line.includes(id)).length;
 					const all = filtered(doc, fragment, {});
-					expect(filtered(doc, fragment, { minOccurrences: x })).toEqual(
-						new Set([...all].filter((id) => count(id) >= x))
+					expect(filtered(doc, fragment, { minLines: x })).toEqual(
+						new Set([...all].filter((id) => lines(id) >= x))
 					);
 					expect(filtered(doc, fragment, { topRank: y })).toEqual(
 						new Set([...all].filter((id) => (words.get(id)!.rank ?? Infinity) < y))
