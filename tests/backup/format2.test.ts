@@ -3,6 +3,7 @@ import { Repository } from '../../src/lib/storage/repository';
 import { open, seal, upgrade, type CopyBody } from '../../src/lib/backup/format';
 import { freshDatabase } from '../storage/support';
 import { buildHistory, dump } from './support';
+import { queryRows } from '../../src/lib/storage/db';
 
 // Copy format 2 carries sessions and encounters (contracts/formats.md), which are earned data: a
 // copy that loses them loses what no fold recovers.
@@ -97,6 +98,46 @@ describe('copy format 2', () => {
 
 		expect(() => target.restoreCopy(body)).toThrow(/already/);
 		expect(dump(db)).toBe(before);
+	});
+
+	it('restores a hardcore plan with the same words, where the restore gives them other ids (#65)', async () => {
+		const source = await libraryWithEncounters();
+		const id = source.listDocuments()[0].id;
+		const document = source.getDocument(id);
+		const words = document.tokens.filter((token) => token.isWord);
+		const plan = {
+			start: 'beginning',
+			fragment: [0, 0],
+			cut: null,
+			steps: ['drill'],
+			filters: {},
+			order: 'story',
+			parts: [{ lines: [0, 0], words: words.map((token) => token.lexemeId!) }]
+		};
+		source.recordEncounters(source.startSession(id, 'hardcore'), [
+			{ kind: 'hardcore-plan', at, detail: plan }
+		]);
+		const body = source.exportBody('test', at);
+
+		// A document already there takes the first lexeme ids, so the copy's ids name other words.
+		const db = await freshDatabase();
+		const target = new Repository(db);
+		await buildHistory(target, ['他们去'], []);
+		target.restoreCopy(await open(JSON.stringify(await seal(body))));
+
+		const [session] = queryRows(db, "SELECT id FROM session WHERE modality = 'hardcore'");
+		const restored = target.hardcoreSession(Number(session.id)).plan as typeof plan;
+		const surfaces = queryRows(
+			db,
+			`SELECT surface FROM lexeme WHERE id IN (${restored.parts[0].words.join(', ')})`
+		).map((row) => row.surface);
+		expect(surfaces.sort()).toEqual(
+			words.map((token) => document.rawContent.slice(token.start, token.end)).sort()
+		);
+		expect(restored).toEqual({
+			...plan,
+			parts: [{ ...plan.parts[0], words: restored.parts[0].words }]
+		});
 	});
 
 	it('refuses an encounter that points at a document the copy does not hold', async () => {

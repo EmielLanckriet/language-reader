@@ -39,6 +39,13 @@ format 4) runs the switch to statuses on restore, as the phone did when it updat
 own `status-switch` record is replaced by the copy's history. A copy holding only that record holds
 nothing (issue #22).
 
+## Hardcore plans (#65, 2026-12-04)
+
+A `hardcore-plan` encounter names its words by lexeme id in `detail.parts[].words`. A copy adds
+`wordSurfaces` (`(language, surface)` per word) beside them, and a restore rebuilds `words` from
+those and drops the field. Still format 4: an older reader keeps the extra field unread. Plans
+copied before this have ids only and restore unchanged, naming other words.
+
 ## Older formats
 
 A copy of format *n* is upgraded one step at a time to the current format, by pure functions

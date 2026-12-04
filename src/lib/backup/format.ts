@@ -125,6 +125,45 @@ export interface CopyStatus {
 	userId: number;
 }
 
+type Word = { language: string; surface: string };
+type PlanPart = { words: number[]; wordSurfaces?: Word[] };
+
+/**
+ * An encounter's detail as a copy holds it. A hardcore plan names its words by lexeme id, which a
+ * restore renumbers (#65), so each part also carries them by surface. Format 4 still: an older
+ * reader ignores the extra field, as hardcore-records.md allows.
+ */
+export function copyDetail(
+	kind: string,
+	detail: Record<string, unknown>,
+	word: (lexemeId: number) => Word
+): Record<string, unknown> {
+	if (kind !== 'hardcore-plan') return detail;
+	const parts = detail.parts as PlanPart[];
+	return {
+		...detail,
+		parts: parts.map((part) => ({ ...part, wordSurfaces: part.words.map(word) }))
+	};
+}
+
+/** The detail to store on restore: a plan's words found again by surface. Copies before #65 have only ids. */
+export function restoredDetail(
+	kind: string,
+	detail: Record<string, unknown>,
+	lexemeOf: (language: string, surface: string) => number
+): Record<string, unknown> {
+	if (kind !== 'hardcore-plan') return detail;
+	const parts = detail.parts as PlanPart[];
+	return {
+		...detail,
+		parts: parts.map(({ wordSurfaces, ...part }) =>
+			wordSurfaces
+				? { ...part, words: wordSurfaces.map((w) => lexemeOf(w.language, w.surface)) }
+				: part
+		)
+	};
+}
+
 export interface Copy extends CopyBody {
 	integrity: string;
 }

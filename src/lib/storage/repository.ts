@@ -237,6 +237,8 @@ import { StorageFailure } from './failures';
 import {
 	CopyRejected,
 	FORMAT,
+	copyDetail,
+	restoredDetail,
 	type CopyBody,
 	type CopyCounts,
 	type CopyCursor,
@@ -3218,7 +3220,7 @@ export class Repository {
 			...optional('mediaMs', row.media_ms === null ? null : Number(row.media_ms)),
 			...optional('speed', row.speed === null ? null : Number(row.speed)),
 			...optional('textVisible', row.text_visible === null ? null : row.text_visible === 1),
-			detail: JSON.parse(String(row.detail)),
+			detail: copyDetail(String(row.kind), JSON.parse(String(row.detail)), word),
 			at: String(row.at),
 			userId: Number(row.user_id)
 		}));
@@ -3464,7 +3466,11 @@ export class Repository {
 					encounter.mediaMs ?? null,
 					encounter.speed ?? null,
 					encounter.textVisible === undefined ? null : encounter.textVisible ? 1 : 0,
-					JSON.stringify(encounter.detail),
+					JSON.stringify(
+						restoredDetail(encounter.kind, encounter.detail, (language, surface) =>
+							this.findOrCreateLexeme(language, surface)
+						)
+					),
 					encounter.at,
 					encounter.deviceId,
 					encounter.deviceSeq,
