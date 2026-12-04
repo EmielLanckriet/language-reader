@@ -82,6 +82,10 @@ card stored `frontMs`/`backMs` (ADR-0042); the word sheet in a reading session h
 
 ## Deployed, waiting for a phone check
 
+- Series (2026-12-04, `media/series.ts`): episodes whose titles read as one series (`《都挺好》第04集`,
+  `小舍得 EP13`, `都挺好 15`) fold into one library card at the newest, showing the next episode
+  (the last started under 90%, else the one after) and a fold-out of all in order; an episode's page
+  has "Next episode". Derived from titles only; nothing stored. 都挺好 5–20 downloaded to Termux.
 - #61 and card speech (2026-11-20): a shadowing take runs on 2 s after the line ends (it cut off
   the last words); the line editor's timing moves the Line or only its End, an end later than the
   next line's start pushing that start; cards speak a word through Android's own text-to-speech

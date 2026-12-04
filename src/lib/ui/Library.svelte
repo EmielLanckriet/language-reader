@@ -8,6 +8,7 @@
 	import DocumentCard from './DocumentCard.svelte';
 	import { describeError } from '$lib/diagnostics/describe';
 	import { englishTitles, progressOf, sharesOf, thumbnailOf, type Figures } from '$lib/media/cover';
+	import { episodeOf, groupSeries, nextEpisode, SEEN } from '$lib/media/series';
 
 	/** Videos or pasted texts: a video is a document with media beside it (ADR-0018). */
 	let {
@@ -29,6 +30,13 @@
 	let english = $state<Record<number, string>>({});
 	let pictures = $state<Record<number, string>>({});
 	let progress = $state<Map<number, number>>(new Map());
+
+	// A series' episodes, scattered through the list by import date, are shown as one card.
+	const items = $derived(
+		kind === 'video'
+			? groupSeries(documents)
+			: documents.map((document) => ({ kind: 'document' as const, document }))
+	);
 
 	// The extras load after the list, each at its own pace: a slow one never holds the titles back.
 	$effect(() => {
@@ -110,24 +118,122 @@
 	{@render empty(total === 0)}
 {:else}
 	<ul class="library collection" class:video-collection={kind === 'video'}>
-		{#each documents as document (document.id)}
-			<li>
-				<a
-					href={resolve('/document/[id]', { id: String(document.id) })}
-					class:with-picture={kind === 'video'}
-				>
-					<DocumentCard
-						{document}
-						video={kind === 'video'}
-						picture={pictures[document.id]}
-						english={english[document.id]}
-						watched={progress.get(document.id)}
-						share={shares.get(document.id)?.shares}
-						counts={shares.get(document.id)?.counts}
-						understood={shares.get(document.id)?.understood}
-					/>
-				</a>
-			</li>
+		{#each items as item (item.kind === 'series' ? `series:${item.name}` : item.document.id)}
+			{#if item.kind === 'series'}
+				{@const next = nextEpisode(item.episodes, progress)}
+				{@const shown = next ?? item.episodes.at(-1)!}
+				{@const seen = item.episodes.filter((e) => (progress.get(e.id) ?? 0) >= SEEN).length}
+				<li class="series">
+					<a href={resolve('/document/[id]', { id: String(shown.id) })} class="with-picture">
+						<DocumentCard
+							document={{ ...shown, title: item.name }}
+							video
+							picture={pictures[shown.id]}
+							watched={progress.get(shown.id)}
+							share={shares.get(shown.id)?.shares}
+							understood={shares.get(shown.id)?.understood}
+						/>
+					</a>
+					<p class="series-line">
+						{next ? `Next: episode ${episodeOf(next.title)?.number}` : 'All watched'} · {seen} of
+						{item.episodes.length} episodes seen
+					</p>
+					<details>
+						<summary>All {item.episodes.length} episodes</summary>
+						<ol class="episodes">
+							{#each item.episodes as episode (episode.id)}
+								{@const share = progress.get(episode.id) ?? 0}
+								<li class:current={episode.id === next?.id}>
+									<a href={resolve('/document/[id]', { id: String(episode.id) })}>
+										<span class="number">{episodeOf(episode.title)?.number}</span>
+										<span class="episode-title">{english[episode.id] ?? episode.title}</span>
+										<span class="state"
+											>{share >= SEEN ? '✓' : share > 0 ? `${Math.round(share * 100)}%` : ''}</span
+										>
+									</a>
+								</li>
+							{/each}
+						</ol>
+					</details>
+				</li>
+			{:else}
+				{@const document = item.document}
+				<li>
+					<a
+						href={resolve('/document/[id]', { id: String(document.id) })}
+						class:with-picture={kind === 'video'}
+					>
+						<DocumentCard
+							{document}
+							video={kind === 'video'}
+							picture={pictures[document.id]}
+							english={english[document.id]}
+							watched={progress.get(document.id)}
+							share={shares.get(document.id)?.shares}
+							counts={shares.get(document.id)?.counts}
+							understood={shares.get(document.id)?.understood}
+						/>
+					</a>
+				</li>
+			{/if}
 		{/each}
 	</ul>
 {/if}
+
+<style>
+	.series-line {
+		margin: 0;
+		padding: 0 1rem 0.5rem;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
+	details {
+		border-top: 1px solid var(--rule);
+	}
+	summary {
+		padding: 0.75rem 1rem;
+		min-height: 44px;
+		box-sizing: border-box;
+		cursor: pointer;
+		color: var(--accent);
+	}
+	.episodes {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.episodes li {
+		border: none;
+		border-top: 1px solid var(--rule);
+		border-radius: 0;
+	}
+	.episodes a {
+		display: flex;
+		gap: 0.75rem;
+		align-items: center;
+		padding: 0.6rem 1rem;
+		min-height: 44px;
+		box-sizing: border-box;
+	}
+	.episodes .current {
+		background: var(--accent-soft);
+	}
+	.number {
+		flex: 0 0 2rem;
+		font-weight: 650;
+		text-align: right;
+	}
+	.episode-title {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 0.85rem;
+	}
+	.state {
+		flex: 0 0 auto;
+		font-size: 0.8rem;
+		color: var(--muted);
+	}
+</style>

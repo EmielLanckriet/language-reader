@@ -17,6 +17,7 @@
 	import ErrorNotice from '$lib/ui/ErrorNotice.svelte';
 	import VideoAgain from '$lib/ui/VideoAgain.svelte';
 	import { isVideo, videoAddress } from '$lib/media/redownload';
+	import { episodeAfter, episodeOf } from '$lib/media/series';
 
 	/**
 	 * A document's own page (#31): every way into a video or text comes here first, with its figures,
@@ -32,6 +33,8 @@
 	let resume = $state(0);
 	let picture = $state<string | undefined>();
 	let english = $state<string | undefined>();
+	/** The next episode, when this video is one of a series in the library. */
+	let after = $state<DocumentSummary | undefined>();
 
 	const id = $derived(Number(page.params.id));
 	const video = $derived(media !== null);
@@ -51,6 +54,7 @@
 				if (stopped) return;
 				summary = all.find((d) => d.id === wanted) ?? null;
 				media = found;
+				after = found ? episodeAfter(all, wanted) : undefined;
 			} catch (error) {
 				if (!stopped) problem = error;
 				return;
@@ -116,6 +120,11 @@
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 		<a class="play again" href={`${resolve('/read/[id]', { id: String(summary.id) })}?t=0`}>
 			Start from the beginning
+		</a>
+	{/if}
+	{#if after}
+		<a class="play again" href={resolve('/document/[id]', { id: String(after.id) })}>
+			Next episode: {episodeOf(after.title)?.number}
 		</a>
 	{/if}
 	<a class="play again" href={resolve('/document/[id]/hardcore', { id: String(summary.id) })}>
