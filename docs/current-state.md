@@ -1,6 +1,6 @@
 # Current state
 
-Updated 2026-11-27. What the app is and does now, what waits for a phone check, and what is open.
+Updated 2026-12-04. What the app is and does now, what waits for a phone check, and what is open.
 Keep it short: one line per change, replaced rather than appended. The detailed record up to
 2026-10-31 is in [history/current-state-2026-10-31.md](history/current-state-2026-10-31.md);
 after that, `git log` and the ADRs.
@@ -65,6 +65,15 @@ wiped on 2026-11-04 (#54). The PWA keeps deploying for other devices.
 
 ## Deployed, waiting for a phone check
 
+- #59 (2026-12-04): More → Cards → Clean up cards, the 2026-11-12 hand cleanup made repeatable.
+  Active words outside the top 4000: not in CC-CEDICT or a number → Ignore, reading stability
+  ≤ 14 days → Retire, both ticked; the rest folded away to tick by hand; Apply writes all in one
+  transaction, Undo makes them active again. On the 2026-11-08 copy: 1131 rare active words, 79
+  ignore, 44 retire, 1008 left to judge, among them dictionary words that are junk here (和数, 了当,
+  光头强): CC-CEDICT has them. Checked in Chrome (`cleanup`), not on the phone.
+- #49 (2026-12-04): hardcore's word filter counts separate lines, as the library's "recur" does
+  ("In at least 3 lines" = what it calls recurring). The reported zero was right: the session
+  before had drilled those words. Restored copies leave stale word ids in old hardcore plans: #65.
 - #64 (2026-12-03): the line editor has Copy line (the line's Chinese), to ask about a sentence
   elsewhere; Android's own long-press selection was what the reader used, and it collided with the
   long press that opens the editor. The editor no longer takes system selection or its menu. The

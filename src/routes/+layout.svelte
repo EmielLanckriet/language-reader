@@ -25,9 +25,16 @@
 	// The library's five sections get the tab bar and Termux's status; reading a document or a
 	// video does not, so nothing sits over the text or the stage.
 	const tabbed = $derived(
-		['/', '/texts', '/cards', '/cards/tuning', '/progress', '/add', '/diagnostics'].includes(
-			page.route.id ?? ''
-		)
+		[
+			'/',
+			'/texts',
+			'/cards',
+			'/cards/tuning',
+			'/cards/cleanup',
+			'/progress',
+			'/add',
+			'/diagnostics'
+		].includes(page.route.id ?? '')
 	);
 
 	$effect(() => {

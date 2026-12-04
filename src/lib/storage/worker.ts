@@ -45,6 +45,7 @@ const READER_CHANGES = new Set([
 	'saveDocument',
 	'assertState',
 	'setStatus',
+	'setStatuses',
 	'removeDocument',
 	'replaceDocument',
 	'importAnki',
@@ -285,6 +286,10 @@ function run(request: Request): unknown {
 			return repository.getStates(request.args[0]);
 		case 'setStatus':
 			return repository.setStatus(request.args[0], request.args[1]);
+		case 'setStatuses':
+			return repository.setStatuses(request.args[0]);
+		case 'cleanupWords':
+			return repository.cleanupWords();
 		case 'getStatuses':
 			return repository.getStatuses(request.args[0]);
 		case 'statusDetail':

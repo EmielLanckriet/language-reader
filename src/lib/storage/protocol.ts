@@ -17,6 +17,8 @@ export type Call =
 	| { method: 'assertState'; args: [number, string, unknown?] }
 	| { method: 'getStates'; args: [number[]] }
 	| { method: 'setStatus'; args: [number, Status] }
+	| { method: 'setStatuses'; args: [{ lexemeId: number; status: Status }[]] }
+	| { method: 'cleanupWords'; args: [] }
 	| { method: 'getStatuses'; args: [number[]] }
 	| { method: 'statusDetail'; args: [number] }
 	| { method: 'wordsByForm'; args: [string, string[]] }

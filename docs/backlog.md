@@ -35,6 +35,8 @@ a seek bar of our own). Drag-and-drop was judged overkill: a place per button ge
 
 ## Sanitize the due cards — routine, skill or in the app — #59
 
+Built in the app, 2026-12-04: More → Cards → Clean up cards (see current-state.md).
+
 2026-11-12, the reader: due cards were full of non-words from wrong segmentation and subtitles.
 Cleaned by hand that day, through the storage worker over CDP (memory: storage-worker calls over
 CDP), with the same `setStatus` the Retire/Ignore buttons use:

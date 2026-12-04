@@ -11,6 +11,7 @@ import type { TuningDataset, TuningReport } from '../domain/tuning';
 import type { StudyOverview } from '../domain/study';
 import type { ParameterSet } from '../domain/fit';
 import type { Status } from '../domain/status';
+import type { CleanupWord } from '../domain/cleanup';
 
 import { RejectedInput } from '../content/types';
 import type { CopyBody, CopyCursor, CopyIncrement } from '../backup/format';
@@ -326,6 +327,16 @@ export class RepositoryClient {
 	/** Retire, Ignore, or undo either (spec 019). */
 	setStatus(lexemeId: LexemeId, status: Status): Promise<void> {
 		return this.call<void>({ method: 'setStatus', args: [lexemeId, status] }).then(earned);
+	}
+
+	/** Several at once, in one transaction (Clean up cards, #59). */
+	setStatuses(changes: { lexemeId: LexemeId; status: Status }[]): Promise<void> {
+		return this.call<void>({ method: 'setStatuses', args: [changes] }).then(earned);
+	}
+
+	/** Every active word with its reading stability and frequency rank (#59). Read only. */
+	cleanupWords(): Promise<CleanupWord[]> {
+		return this.call({ method: 'cleanupWords', args: [] });
 	}
 
 	/** Each word's status; retired when it has none. */

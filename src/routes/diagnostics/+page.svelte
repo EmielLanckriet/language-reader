@@ -501,6 +501,12 @@
 			{#if awaitingContext}<br />{awaitingContext} words are waiting for an example. Encounter them in
 				Reader, or import your Anki examples under Your words.{/if}
 		</dd>
+		<dt>Clean up cards</dt>
+		<dd>
+			Retire rare words that are not yet stable, and ignore the ones that are no words (glued by
+			segmentation, names, numbers). You confirm each.
+			<a href={resolve('/cards/cleanup')}>Clean up cards</a>
+		</dd>
 		<dt>Learning data</dt>
 		<dd>
 			How well the review schedule fits your history, and an export of it.

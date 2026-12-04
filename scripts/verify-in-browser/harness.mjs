@@ -650,6 +650,123 @@ const scenarios = {
 			await tab.close();
 		}
 	},
+	// Issue #59: More → Cards → Clean up cards. Three words looked up and graded on Cards become
+	// active; the page proposes 四十 (a number) for ignoring and 蛋糕 and 野猪 (rare, a day stable)
+	// for retiring; a tapped word shows its line; Apply empties the lists and Undo brings them back.
+	async cleanup() {
+		const { writeFileSync } = await import('node:fs');
+		const tab = await openTab('about:blank');
+		const WORDS = ['四十', '蛋糕', '野猪'];
+		try {
+			await tab.send('Emulation.setDeviceMetricsOverride', {
+				width: 390,
+				height: 844,
+				deviceScaleFactor: 1,
+				mobile: true
+			});
+			await tab.goto('/add');
+			await until('paste field', () => tab.evaluate('return !!document.querySelector("textarea")'));
+			await tab.evaluate(
+				`const area=document.querySelector('textarea');area.value='我买了四十块蛋糕，看见野猪。';area.dispatchEvent(new Event('input',{bubbles:true}));`
+			);
+			await until('save enabled', () => tab.evaluate(`return ${SAVE_BUTTON}?.disabled===false`));
+			await tab.evaluate(`${SAVE_BUTTON}.click()`);
+			const link = await until('saved text', () => tab.evaluate(`return ${READ_LINK}`));
+			await tab.goto(link.replace(BASE, ''));
+			for (const form of WORDS) {
+				await until(`${form} to look up`, () =>
+					tab.evaluate(
+						`const word=[...document.querySelectorAll('.reading button.token')].find(b=>{const c=b.cloneNode(true);c.querySelectorAll('rt').forEach(e=>e.remove());return c.textContent===${JSON.stringify(form)};});if(!word)return false;word.click();return true;`
+					)
+				);
+				await until(`${form} sheet`, () =>
+					tab.evaluate(`return !!document.querySelector('.sheet button[aria-label="Cancel"]')`)
+				);
+				await tab.evaluate(`document.querySelector('.sheet button[aria-label="Cancel"]').click()`);
+				await until(`${form} sheet closed`, () =>
+					tab.evaluate(`return !document.querySelector('.sheet')`)
+				);
+			}
+			await finishAndLeave(tab);
+			// A first Cards review makes a word active (spec 019).
+			await tab.goto('/cards');
+			const graded = [];
+			for (let i = 0; i < 10; i++) {
+				const state = await until('a card or the end', () =>
+					tab.evaluate(
+						`return document.querySelector('.hanzi')?.textContent || (document.querySelector('.empty') ? 'END' : null)`
+					)
+				);
+				if (state === 'END') break;
+				graded.push(state);
+				await tab.evaluate(`document.querySelector('.reveal').click()`);
+				await until('grades', () => tab.evaluate(`return !!document.querySelector('.g3')`));
+				await tab.evaluate(`document.querySelector('.g3').click()`);
+				await until('next card', () =>
+					tab.evaluate(
+						`return document.querySelector('.hanzi')?.textContent !== ${JSON.stringify(state)} || !!document.querySelector('.empty')`
+					)
+				);
+			}
+			await tab.goto('/diagnostics');
+			const linked = await until('Clean up cards link', () =>
+				tab.evaluate(
+					`return [...document.querySelectorAll('a')].find(a=>a.textContent.trim()==='Clean up cards')?.getAttribute('href') ?? null`
+				)
+			);
+			await tab.goto('/cards/cleanup');
+			const lists = `return document.querySelector('.apply') ? Object.fromEntries([...document.querySelectorAll('section, details')].map(s=>[s.querySelector('h2, summary').textContent.split(':')[0].trim(), [...s.querySelectorAll('li .form')].map(b=>b.textContent)])) : null`;
+			const before = await until('the proposals', () => tab.evaluate(lists), 30000);
+			const applyLabel = await tab.evaluate(
+				`return document.querySelector('.apply button').textContent.trim()`
+			);
+			await tab.evaluate(
+				`[...document.querySelectorAll('li .form')].find(b=>b.textContent==='蛋糕').click()`
+			);
+			const line = await until('蛋糕 line', () =>
+				tab.evaluate(`return document.querySelector('li .line mark')?.textContent ?? null`)
+			);
+			const width = await tab.evaluate(`return [document.documentElement.scrollWidth, innerWidth]`);
+			const shot = await tab.send('Page.captureScreenshot', { format: 'png' });
+			writeFileSync('/tmp/reader-cleanup.png', Buffer.from(shot.data, 'base64'));
+			await tab.evaluate(`document.querySelector('.apply button').click()`);
+			const done = await until('applied', () =>
+				tab.evaluate(
+					`return document.querySelector('.done')?.textContent.replace(/\\s+/g,' ').trim() ?? null`
+				)
+			);
+			const after = await until('the lists after Apply', () => tab.evaluate(lists));
+			await tab.evaluate(`document.querySelector('.done button').click()`);
+			await until('undone', () => tab.evaluate(`return !document.querySelector('.done')`));
+			const undone = await until('the lists after Undo', () => tab.evaluate(lists));
+			const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+			return {
+				pass:
+					WORDS.every((w) => graded.includes(w)) &&
+					linked?.endsWith('/cards/cleanup') &&
+					same(before.Ignore, ['四十']) &&
+					same([...before.Retire].sort(), ['蛋糕', '野猪'].sort()) &&
+					applyLabel === 'Apply: retire 2, ignore 1' &&
+					line === '蛋糕' &&
+					width[0] === width[1] &&
+					done.startsWith('Retired 2, ignored 1.') &&
+					Object.values(after).every((list) => list.length === 0) &&
+					same(undone, before),
+				graded,
+				linked,
+				before,
+				applyLabel,
+				line,
+				width,
+				done,
+				after,
+				undone
+			};
+		} finally {
+			await tab.close();
+		}
+	},
+
 	async wordlist() {
 		const { writeFileSync } = await import('node:fs');
 		const tab = await openTab('about:blank');

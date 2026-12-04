@@ -47,6 +47,7 @@ import {
 	type SessionKind
 } from '../domain/encounter';
 import type { StepRecord } from '../domain/hardcore';
+import type { CleanupWord } from '../domain/cleanup';
 import {
 	activation,
 	replayStatuses,
@@ -906,6 +907,40 @@ export class Repository {
 		transact(this.db, () => {
 			this.appendStatusChange(lexemeId, status, 'reader');
 			this.recomputeMemory([lexemeId]);
+		});
+	}
+
+	/**
+	 * Several statuses the reader chose at once, as `setStatus` writes each (Clean up cards, #59):
+	 * one transaction, so a failure leaves none of them, and memory recomputed once.
+	 */
+	setStatuses(changes: { lexemeId: LexemeId; status: Status }[]): void {
+		if (changes.length === 0) return;
+		transact(this.db, () => {
+			for (const { lexemeId, status } of changes)
+				this.appendStatusChange(lexemeId, status, 'reader');
+			this.recomputeMemory([...new Set(changes.map((c) => c.lexemeId))]);
+		});
+	}
+
+	/** Every active word with its reading stability and frequency rank, for Clean up cards (#59). */
+	cleanupWords(): CleanupWord[] {
+		return queryRows(
+			this.db,
+			`SELECT l.id, l.surface, m.stability
+         FROM word_status ws
+         JOIN lexeme l ON l.id = ws.lexeme_id
+         JOIN memory m ON m.lexeme_id = ws.lexeme_id AND m.skill = 'reading'
+        WHERE ws.status = 'active'`
+		).map((row) => {
+			const form = String(row.surface);
+			const rank = this.frequency.get(form);
+			return {
+				lexemeId: Number(row.id),
+				form,
+				stability: Number(row.stability),
+				...(rank === undefined ? {} : { rank })
+			};
 		});
 	}
 
