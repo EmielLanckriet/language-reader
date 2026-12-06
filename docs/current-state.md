@@ -1,6 +1,6 @@
 # Current state
 
-Updated 2026-12-04. What the app is and does now, what waits for a phone check, and what is open.
+Updated 2026-12-06. What the app is and does now, what waits for a phone check, and what is open.
 Keep it short: one line per change, replaced rather than appended. The detailed record up to
 2026-10-31 is in [history/current-state-2026-10-31.md](history/current-state-2026-10-31.md);
 after that, `git log` and the ADRs.
@@ -33,6 +33,11 @@ wiped on 2026-11-04 (#54). The PWA keeps deploying for other devices.
   run of words, moved by tapping a word: above to start there, below to end there, its own to
   start or end there (2026-11-10). The text never changes; edits go in `layout.json`, and the English
   becomes its own choice, "Edited by you".
+  Playback pads a line, not its shown times (2026-12-06): a replay (↻, ◀, headphones, ▶ in the
+  editor, a card's sentence) starts 0.3 s before the line and a stop at its end waits 0.2 s into
+  the gap (`LEAD_IN_S`/`LEAD_OUT_S` in `media/subtitles.ts`). The subtitles' starts sit on the
+  voice; a seek clipped the first sound, which the reader had been fixing by hand. The editor's
+  timing opens on Start (start only, end kept), beside End and Line.
   A video whose file is gone (only its sound, or nothing) offers "Download the video again" on its
   page: Termux downloads it and it goes into the same document; its sound alone plays meanwhile.
 - **Memory.** Every encounter feeds reading and listening memory (FSRS, personally fitted under

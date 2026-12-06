@@ -403,6 +403,14 @@ export function shiftEnd(layout: Layout, shown: readonly Shown[], s: number, ms:
 	});
 }
 
+/**
+ * Shown line `s` starts `ms` later, its end kept: the line's shift with its end moved back. One
+ * edit for a cue that starts late, which the whole-line shift turned into two.
+ */
+export function shiftStart(layout: Layout, shown: readonly Shown[], s: number, ms: number): Layout {
+	return shiftEnd(shiftTime(layout, shown, s, ms, false), shown, s, -ms);
+}
+
 /** How much later shown line `s` ends, in ms. */
 export function endOf(layout: Layout, shown: readonly Shown[], s: number): number {
 	return layout.ends.find((x) => same(x.at, shown[s].from))?.ms ?? 0;

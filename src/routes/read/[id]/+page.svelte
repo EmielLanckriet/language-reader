@@ -77,6 +77,7 @@
 		setEdge,
 		endOf,
 		shiftEnd,
+		shiftStart,
 		shiftOf,
 		shiftTime,
 		shownOf,
@@ -429,6 +430,9 @@
 		shiftEnd(s: number, ms: number) {
 			void keepLayout(shiftEnd(layout, shown, s, ms));
 		},
+		shiftStart(s: number, ms: number) {
+			void keepLayout(shiftStart(layout, shown, s, ms));
+		},
 		setEdge(s: number, line: number, word: number, edge: 'start' | 'end') {
 			const spans = spansToEdit();
 			if (!spans) return;
@@ -440,12 +444,8 @@
 		}
 	};
 
-	function playLine(s: number) {
-		const line = shown[s];
-		if (!player || !line) return;
-		player.currentTime = line.start;
-		void player.play();
-	}
+	/** The player, for the line editor's ▶: it plays a line as a replay does, lead-in and all. */
+	let reader = $state<ReturnType<typeof MediaReader> | undefined>();
 
 	function chooseWord(_line: number, word: LineWord) {
 		open(document?.tokens.find((token) => token.start === word.key) ?? null);
@@ -1044,6 +1044,7 @@
 			back={hardcore.back}
 			englishShown={hardcore.englishShown}
 			bind:player
+			bind:this={reader}
 		>
 			{#snippet status()}
 				{#if quickStatus}<Progress {...quickStatus} />{/if}
@@ -1065,7 +1066,7 @@
 				offsetMs={layout.offsetMs}
 				canUndo={undo.length > 0}
 				{edits}
-				onplay={() => playLine(s)}
+				onplay={() => reader?.playLine(s)}
 				onmove={(n) => (editing = n)}
 				onundo={() => void takeBack()}
 				onclose={() => (editing = null)}

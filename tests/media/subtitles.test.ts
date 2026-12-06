@@ -4,7 +4,10 @@ import {
 	defaultChoice,
 	lineAt,
 	parseSubtitles,
-	resumeAt
+	playingAt,
+	replayStart,
+	resumeAt,
+	stopAt
 } from '../../src/lib/media/subtitles';
 
 function chooseChineseTrack(tracks: { name: string; text: string }[]) {
@@ -144,5 +147,28 @@ describe('where a video continues', () => {
 		expect(resumeAt(31_000, 61_000, cues)).toBe(0);
 		expect(resumeAt(31_000, 61_001, cues)).toBe(30);
 		expect(resumeAt(31_000, undefined, cues)).toBe(30);
+	});
+});
+
+describe('playing a line', () => {
+	// Back to back at 2 s; a 1 s gap after 4 s; overlapping at 7.5 s.
+	const cues = [
+		{ start: 0.1, end: 2, text: '一' },
+		{ start: 2, end: 4, text: '二' },
+		{ start: 5, end: 8, text: '三' },
+		{ start: 7.5, end: 9, text: '四' }
+	];
+
+	it('starts a replay 0.3 s early and stops 0.2 s late, never into the next line', () => {
+		expect(cues.map((_, i) => replayStart(cues, i))).toEqual([0, 1.7, 4.7, 7.2]);
+		expect(cues.map((_, i) => stopAt(cues, i))).toEqual([2, 4.2, 7.5, 9.2]);
+	});
+
+	it('counts a replay’s lead-in as the line replayed', () => {
+		expect(playingAt(cues, 4.7, -1)).toBe(1);
+		expect(playingAt(cues, 4.7, 2)).toBe(2);
+		expect(playingAt(cues, 5.1, 2)).toBe(2);
+		// Long past the lead-in: the time decides again.
+		expect(playingAt(cues, 3, 2)).toBe(1);
 	});
 });

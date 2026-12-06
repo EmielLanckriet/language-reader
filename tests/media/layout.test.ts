@@ -12,6 +12,7 @@ import {
 	setEdge,
 	shiftTime,
 	shiftEnd,
+	shiftStart,
 	endOf,
 	shownOf,
 	spansOf,
@@ -75,6 +76,23 @@ describe('the Chinese cut into lines by hand', () => {
 		const all = shiftTime(one, shown, 0, -1000, true);
 		expect(shownOf(cues, all).map((s) => s.start)).toEqual([0, 2.5, 4]);
 		expect(timedCues(cues, all, shownOf(cues, all)).map((c) => c.start)).toEqual([0, 2.5, 4]);
+	});
+
+	it('starts one line earlier or later, its end and every other line kept', () => {
+		const shown = shownOf(cues, PLAIN);
+		const times = (layout: Layout) => shownOf(cues, layout).map((s) => [s.start, s.end]);
+		expect(times(shiftStart(PLAIN, shown, 1, -500))).toEqual([
+			[0, 2],
+			[2.5, 5],
+			[5, 7]
+		]);
+		expect(times(shiftStart(PLAIN, shown, 1, 1000))).toEqual([
+			[0, 2],
+			[4, 5],
+			[5, 7]
+		]);
+		// Back to no change: nothing kept.
+		expect(shiftStart(shiftStart(PLAIN, shown, 1, -500), shown, 1, 500)).toEqual(PLAIN);
 	});
 
 	it('ends one line later, pushing the next line’s start, or earlier, leaving a gap (#61)', () => {

@@ -51,6 +51,7 @@
 			cutChinese(offset: number): void;
 			shiftTime(s: number, ms: number, all: boolean): void;
 			shiftEnd(s: number, ms: number): void;
+			shiftStart(s: number, ms: number): void;
 			/** Line `s` starts (or ends) at word `word` of line `line`. */
 			setEdge(s: number, line: number, word: number, edge: 'start' | 'end'): void;
 		};
@@ -67,8 +68,11 @@
 	/** A word of this line's English tapped: it asks whether the line starts or ends there. */
 	let chosen = $state<number | null>(null);
 	let allLines = $state(false);
-	/** What the timing buttons move: the whole line, or only its end (#61). */
-	let moving = $state<'line' | 'end'>('line');
+	/**
+	 * What the timing buttons move: only the line's start (a cue that starts late; replays already
+	 * start 0.3 s early), only its end (#61), or the whole line.
+	 */
+	let moving = $state<'start' | 'end' | 'line'>('start');
 	// A new line, or the line changed under the cursor: the cursor goes back to the middle.
 	$effect(() => {
 		const n = words.length;
@@ -83,8 +87,15 @@
 	const seconds = (ms: number) =>
 		`${ms > 0 ? '+' : ms < 0 ? '−' : '±'}${Math.abs(ms / 1000).toFixed(1)} s`;
 	const shift = (ms: number) =>
-		moving === 'end' ? edits.shiftEnd(s, ms) : edits.shiftTime(s, ms, allLines);
-	const amount = $derived(moving === 'end' ? endMs : allLines ? offsetMs : shiftMs);
+		moving === 'start'
+			? edits.shiftStart(s, ms)
+			: moving === 'end'
+				? edits.shiftEnd(s, ms)
+				: edits.shiftTime(s, ms, allLines);
+	/** How far the start, the end or the line moved; the end's counts the line's own shift. */
+	const amount = $derived(
+		moving === 'end' ? shiftMs + endMs : moving === 'line' && allLines ? offsetMs : shiftMs
+	);
 
 	/**
 	 * The line's Chinese to the clipboard, to ask about it elsewhere (#64). A button, because the
@@ -212,8 +223,9 @@
 		</div>
 		<div class="row timing">
 			<select bind:value={moving} aria-label="What the timing moves">
-				<option value="line">Line</option>
+				<option value="start">Start</option>
 				<option value="end">End</option>
+				<option value="line">Line</option>
 			</select>
 			{#if moving === 'line'}
 				<label><input type="checkbox" bind:checked={allLines} /> all lines</label>

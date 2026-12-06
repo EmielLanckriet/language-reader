@@ -11,7 +11,7 @@
 </script>
 
 <script lang="ts">
-	import { lineAt, type Cue } from '$lib/media/subtitles';
+	import { lineAt, playingAt, replayStart, stopAt, type Cue } from '$lib/media/subtitles';
 	import { playbackUrl, type MediaFile } from '$lib/media/files';
 	import { landscapeWhileFullscreen } from '$lib/media/orientation';
 	import type { English } from '$lib/translation/lines';
@@ -140,10 +140,11 @@
 			media.pause();
 			partEnded = true;
 		}
-		if (!media.paused) recorder?.playing(sourceLineAt(time), moment());
+		const at = playingAt(cues, time, replaying);
+		if (at !== replaying) replaying = -1;
+		if (!media.paused) recorder?.playing(sourceOf(at, time), moment());
 		// The screen is locked: no animation frames, so watchLineEnd cannot stop at a line's end.
 		if (away) checkLineEnd(media);
-		const at = lineAt(cues, time);
 		if (at === currentLine) return;
 		currentLine = at;
 		take.discard();
@@ -294,9 +295,14 @@
 		return lineAt(sourceCues ?? cues, time);
 	}
 
-	/** The document's first own line of shown line `line`, for the recorder. */
-	function sourceOf(line: number): number {
-		return line < 0 || !cues[line] ? line : sourceLineAt(cues[line].start);
+	/**
+	 * The document's own line of shown line `line`, for the recorder: its first, or the one playing
+	 * at `time` within it. Taken from the shown line, so a replay's lead-in counts as the line
+	 * replayed, not the one before it.
+	 */
+	function sourceOf(line: number, time?: number): number {
+		if (line < 0 || !cues[line]) return line;
+		return sourceLineAt(time === undefined ? cues[line].start : Math.max(time, cues[line].start));
 	}
 
 	/**
@@ -368,9 +374,9 @@
 	function stopAtLineEnd(media: HTMLMediaElement): boolean {
 		if ((!pauseEachLine && take.state !== 'recording') || media.paused) return false;
 		const time = media.currentTime;
-		const line = lineAt(cues, time);
+		const line = playingAt(cues, time, replaying);
 		if (line < 0) return false;
-		const end = Math.min(cues[line].end, cues[line + 1]?.start ?? Infinity);
+		const end = stopAt(cues, line);
 		if (stoppedAt === line && time < end - 0.5) stoppedAt = -1;
 		if (time >= end - 0.05 && stoppedAt !== line) {
 			stoppedAt = line;
@@ -378,7 +384,10 @@
 			const tookOver = take.state === 'recording';
 			takeTail = tookOver;
 			media.pause();
-			if (tookOver) media.currentTime = cues[line].start;
+			if (tookOver) {
+				media.currentTime = replayStart(cues, line);
+				replaying = line;
+			}
 			return true;
 		}
 		return false;
@@ -435,12 +444,25 @@
 		if (media && !media.seeking) playedTo = media.currentTime;
 	}
 
+	/**
+	 * The line a replay started in its lead-in (subtitles.ts: LEAD_IN_S), until playback reaches
+	 * it; -1 otherwise. Without it the line before would show, stop playback, end a take and be
+	 * recorded as heard for those few tenths of a second.
+	 */
+	let replaying = -1;
+
 	function seek(line: number) {
 		const media = active();
 		if (!media || !cues[line]) return;
 		stoppedAt = -1;
-		media.currentTime = cues[line].start;
+		media.currentTime = replayStart(cues, line);
+		replaying = line;
 		void media.play();
+	}
+
+	/** Play shown line `line` from just before it, as a replay does: the line editor's ▶. */
+	export function playLine(line: number) {
+		seek(line);
 	}
 
 	/**

@@ -4,6 +4,7 @@ import { playbackUrl, type Readable } from './files';
 import { englishOfShown, shownAt, shownOf, type Pos } from './layout';
 import type { StoredMedia } from './store';
 import { humanLines } from './translation';
+import { replayStart, stopAt } from './subtitles';
 
 /**
  * A card's sentence as the player shows its line (ADR-0050, #62): the whole line, since punctuation
@@ -57,8 +58,9 @@ export function shownExample(
 			wordFrom: before,
 			wordTo: before + sentence.wordTo - sentence.wordFrom
 		},
-		start: line.start,
-		end: line.end,
+		// Played as a replay is (subtitles.ts): from a seek, the line's first sound is clipped.
+		start: replayStart(shown, s),
+		end: stopAt(shown, s),
 		english
 	};
 }

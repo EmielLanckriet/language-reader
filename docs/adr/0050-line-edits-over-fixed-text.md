@@ -39,3 +39,10 @@ the same day. Kept English is still `Placed` spans, now one per line.
 later with its start kept. Later than the next line's start pushes that start (subtitles are
 mostly back to back, so a line timed too short can only grow this way); capped at the next line's
 end, since swallowing it is a join. An older `layout.json` reads as no ends.
+
+2026-12-06: the reader's timing edits on 都挺好 1, 2 and 6 were mostly a lead-in: starts ~0.3 s
+before the voice (Silero VAD; the cues' own starts sit on it), ends lengthened back after a whole
+-line shift had pulled them early. Playback now pads every line (a replay starts 0.3 s early, a
+stop waits 0.2 s, `media/subtitles.ts`); the shown times are unchanged. A start-only edit is a
+shift plus the opposite end change (`shiftStart`), so `layout.json` keeps its shape. "All lines"
+still moves whole lines: with the lead-in in playback it is for subtitles truly out of sync.

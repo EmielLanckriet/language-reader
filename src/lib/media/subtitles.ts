@@ -184,6 +184,43 @@ export function lineAt(cues: readonly Cue[], time: number): number {
 	return at;
 }
 
+/**
+ * Playback around a line, not its shown times: a replay starts this much before the line and a
+ * stop at its end waits this much after it. The reader moved starts ~0.3 s earlier and ends
+ * 0.2–0.4 s later by hand, though the subtitles' starts sit on the voice (Silero VAD, 都挺好 2 and
+ * 6, 2026-12-06): playing from a seek clips the first sound, and the voice runs ~0.2 s past a
+ * cue's end. The text keeps its own times.
+ */
+export const LEAD_IN_S = 0.3;
+export const LEAD_OUT_S = 0.2;
+
+type Timed = Pick<Cue, 'start' | 'end'>;
+
+/** Where replaying line `line` starts. */
+export function replayStart(cues: readonly Timed[], line: number): number {
+	return Math.max(0, cues[line].start - LEAD_IN_S);
+}
+
+/**
+ * Where playback stops at the end of line `line`: past its end into the gap before the next line,
+ * never into the next line itself. Cues that overlap stop where the next begins.
+ */
+export function stopAt(cues: readonly Timed[], line: number): number {
+	const next = cues[line + 1]?.start ?? Infinity;
+	const end = Math.min(cues[line].end, next);
+	return Math.max(end, Math.min(cues[line].end + LEAD_OUT_S, next));
+}
+
+/**
+ * The line playing at `time`, where `replaying` is the line a replay started before (-1: none):
+ * its lead-in belongs to it, not to the line before.
+ */
+export function playingAt(cues: readonly Cue[], time: number, replaying: number): number {
+	const cue = cues[replaying];
+	if (cue && time < cue.start - SEEK_SLACK && time >= cue.start - LEAD_IN_S - 0.1) return replaying;
+	return lineAt(cues, time);
+}
+
 /** Within this much of the end, a video counts as finished and opens from the beginning again. */
 const FINISHED_WITHIN_MS = 30_000;
 

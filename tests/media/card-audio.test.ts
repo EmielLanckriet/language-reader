@@ -37,9 +37,10 @@ it('expands a punctuation fragment to exactly its timed cue and refuses a change
 		lineText: '你好。学习。'
 	};
 	const cues = [{ start: 3, end: 5, text: '你好。学习。' }];
+	// Played with a replay's lead-in and lead-out (subtitles.ts).
 	expect(shownExample(sentence, media({ cues }))).toMatchObject({
-		start: 3,
-		end: 5,
+		start: 2.7,
+		end: 5.2,
 		sentence: { text: cues[0].text, from: 0, to: 6, wordFrom: 3, wordTo: 5 }
 	});
 	expect(
@@ -82,7 +83,9 @@ it('shows the line as the reader edited it: joined, retimed, with its English', 
 	const edited = shownExample(sentence, media({ cues, layout, english: { source: 'edited' } }))!;
 	expect(edited.sentence.text).toBe('我们走吧\n去北京。');
 	expect(edited.english).toBe("Let's go to Beijing.");
-	expect([edited.start, edited.end]).toEqual([9.7, 13.7]);
+	// Its edited times, 0.3 s earlier and 0.2 s later: 13.9 is still before the next line at 14.
+	expect(edited.start).toBeCloseTo(9.4);
+	expect(edited.end).toBeCloseTo(13.9);
 	// A review records from + wordFrom as the word's place in the document.
 	const { from, wordFrom, wordTo } = edited.sentence;
 	expect([...document].slice(from + wordFrom, from + wordTo).join('')).toBe('北京');
