@@ -485,7 +485,8 @@
 	}
 	/** Stop at the end of every line, to repeat it or read it before going on. */
 	let pauseEachLine = $state(readPreference('reader.pauseEachLine', false));
-	const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5];
+	// No speed-up: the reader is learning to follow natural speed, not to skim (2026-12-07).
+	const SPEEDS = [0.5, 0.75, 1];
 	let speed = $state(readSpeed());
 	/** The line whose English the reader unblurred; the next line starts blurred again. */
 	let unblurred = $state(-1);

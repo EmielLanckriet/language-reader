@@ -38,6 +38,7 @@ wiped on 2026-11-04 (#54). The PWA keeps deploying for other devices.
   the gap (`LEAD_IN_S`/`LEAD_OUT_S` in `media/subtitles.ts`). The subtitles' starts sit on the
   voice; a seek clipped the first sound, which the reader had been fixing by hand. The editor's
   timing opens on Start (start only, end kept), beside End and Line.
+  Playback speed cycles 0.5× → 0.75× → 1× only (2026-12-07); a kept 1.25×/1.5× opens at 1×.
   A video whose file is gone (only its sound, or nothing) offers "Download the video again" on its
   page: Termux downloads it and it goes into the same document; its sound alone plays meanwhile.
 - **Memory.** Every encounter feeds reading and listening memory (FSRS, personally fitted under
