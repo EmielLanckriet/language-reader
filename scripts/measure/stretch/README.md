@@ -61,3 +61,15 @@ Measured on the phone, in the order found:
   - The muted video's speed is then nudged to follow the lead, so the lead's pitch never moves.
   - The play delay is learned from each start's drift and kept in localStorage.
   - Result: 14–41 ms sound minus picture, no silence (50 ms in 15 s of `gaps`).
+
+## Time at line ends (#68, 2026-12-10)
+
+Method and results in `research.md`, "Time at boundaries instead of slowing" and "Listening tests".
+- `boundaries.py subs.vtt vad.json punct-model-dir [sample]`: line ends punctuated by xlm-roberta,
+  every VAD silence placed (line end by class, inside a line, no subtitle), and the slow-down they give.
+- `varmap.cpp`: Signalsmith Stretch with a varying rate from a time map (build line in the file).
+- `render_boundary.py stretch-dir subs vad [boundary|hard]` and `render_final.py stretch-dir episode-48k.wav
+  subs vad name=MM:SS ...`: the three tests' renders and `screens.json`; `listen.py` serves them, a
+  screen with `first` heard once alone and rated for following, then compared.
+- `avsync.py ... pauses`: lip sync with 0.6 s line pauses; `avsync.py ... tone`: the pitch of a steady
+  tone through them for several pitch-correction delays (`Slowdown.shiftDelayS`).

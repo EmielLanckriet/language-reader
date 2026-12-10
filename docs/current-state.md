@@ -117,6 +117,12 @@ counts (~3.2 s of calls), then the study week.
 
 ## Deployed, waiting for a phone check
 
+- Longer pauses at line ends (#68, 2026-12-10): ⋯ → "+s Longer pauses" puts a button by the speed
+  that cycles off/+0.3/+0.6/+1 s (hidden = off). The end of each line slows (at most 2.5×), back to
+  speed before the next line (`media/linepauses.ts`, through the slow-down, also at 1×). Not better
+  than the even slow-down in three offline listening tests; built for the reader to try. Phone:
+  lip sync within ~40 ms once settled (~0.1 s for a second after a resume at 1×); a steady tone
+  wobbles up to 2–3 semitones as each line end returns to speed (pitch correction timing).
 - Recording for shadowing (2026-11-16, [spec](shadowing-recording-spec.md)): ⋯ → ● Recording for
   shadowing puts ● on the stage, which records you over the line (replayed, stopping at its end);
   ■ stops, "▶ me" plays it back, a new line discards it; play after a take replays the line. Nothing

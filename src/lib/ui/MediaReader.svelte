@@ -15,6 +15,7 @@
 	import { playbackUrl, type MediaFile } from '$lib/media/files';
 	import { landscapeWhileFullscreen } from '$lib/media/orientation';
 	import { Slowdown } from '$lib/media/slowdown';
+	import { PAUSE_STEPS } from '$lib/media/linepauses';
 	import type { English } from '$lib/translation/lines';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { lineWindow, offsetOf } from '$lib/media/line-window';
@@ -134,7 +135,7 @@
 
 	/** A video slows down through Signalsmith Stretch; an audio file, which plays on while the
 	 *  screen is locked, keeps the browser's own way (Web Audio may be suspended in the background). */
-	let slowdown: Slowdown | null = null;
+	let slowdown = $state.raw<Slowdown | null>(null);
 	$effect(() => {
 		const made = player && !isAudio ? new Slowdown(player) : null;
 		slowdown = made;
@@ -549,6 +550,43 @@
 		}
 	}
 
+	/** Longer pauses at line ends (#68): a stage button, shown from the ⋯ menu, cycles the extra
+	 *  time. Hidden means off, so nothing changes playback without a button on screen. */
+	let pauseButton = $state(readPreference('reader.pauseButton', false));
+	let pauseLength = $state(readPreference('reader.pauseButton', false) ? readPauseLength() : 0);
+	$effect(() => {
+		if (slowdown) void slowdown.setPauses(cues, pauseLength);
+	});
+
+	function readPauseLength(): number {
+		try {
+			const kept = Number(localStorage.getItem('reader.pauseLength'));
+			return PAUSE_STEPS.includes(kept) ? kept : 0;
+		} catch {
+			return 0;
+		}
+	}
+
+	function setPauseLength(value: number) {
+		pauseLength = value;
+		recorder?.setting('linePause', value);
+		try {
+			localStorage.setItem('reader.pauseLength', String(value));
+		} catch {
+			// As keep() below: the choice lasts for this visit.
+		}
+	}
+
+	function nextPauseLength() {
+		setPauseLength(PAUSE_STEPS[(PAUSE_STEPS.indexOf(pauseLength) + 1) % PAUSE_STEPS.length]);
+	}
+
+	function togglePauseButton() {
+		pauseButton = !pauseButton;
+		keep('reader.pauseButton', pauseButton);
+		if (!pauseButton && pauseLength) setPauseLength(0);
+	}
+
 	function togglePauseEachLine() {
 		pauseEachLine = !pauseEachLine;
 		keep('reader.pauseEachLine', pauseEachLine);
@@ -790,6 +828,11 @@
 					<button onclick={toggleShadowing} aria-pressed={shadowing} class:on={shadowing}
 						>● Recording for shadowing</button
 					>
+					{#if !isAudio}
+						<button onclick={togglePauseButton} aria-pressed={pauseButton} class:on={pauseButton}
+							>+s Longer pauses</button
+						>
+					{/if}
 					<button onclick={() => ((bare = true), (menuOpen = false))} aria-label="Hide the buttons"
 						>✕ Hide buttons</button
 					>
@@ -861,6 +904,14 @@
 								aria-pressed={currentLine >= 0 && unblurred === currentLine}
 								class:on={currentLine >= 0 && unblurred === currentLine}
 								aria-label="Show this line's English">EN</button
+							>
+						{/if}
+						{#if pauseButton && !isAudio}
+							<button
+								class="setting"
+								class:on={pauseLength > 0}
+								onclick={nextPauseLength}
+								aria-label="Longer pauses at line ends">+{pauseLength}s</button
 							>
 						{/if}
 						<button class="setting" onclick={nextSpeed} aria-label="Playback speed">{speed}×</button
