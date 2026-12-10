@@ -1,6 +1,6 @@
 # Current state
 
-Updated 2026-12-06. What the app is and does now, what waits for a phone check, and what is open.
+Updated 2026-12-10. What the app is and does now, what waits for a phone check, and what is open.
 Keep it short: one line per change, replaced rather than appended. The detailed record up to
 2026-10-31 is in [history/current-state-2026-10-31.md](history/current-state-2026-10-31.md);
 after that, `git log` and the ADRs.
@@ -38,7 +38,11 @@ wiped on 2026-11-04 (#54). The PWA keeps deploying for other devices.
   the gap (`LEAD_IN_S`/`LEAD_OUT_S` in `media/subtitles.ts`). The subtitles' starts sit on the
   voice; a seek clipped the first sound, which the reader had been fixing by hand. The editor's
   timing opens on Start (start only, end kept), beside End and Line.
-  Playback speed cycles 0.5× → 0.75× → 1× only (2026-12-07); a kept 1.25×/1.5× opens at 1×.
+  Playback speed cycles upward 0.5 → 0.6 → … → 0.9 → 1× (2026-12-10). Below 1× the voice is
+  slowed by Signalsmith Stretch instead of the browser (`media/slowdown.ts`). It rated best in a
+  blind test on 都挺好, and the browser's own rated worst (`scripts/measure/stretch/`). A hidden copy
+  of the sound runs ahead of the muted video, and each play or seek holds the picture ~0.9 s so that
+  voice and lips start together (14–41 ms apart on the phone). Confirmed by the reader on the phone.
   A video whose file is gone (only its sound, or nothing) offers "Download the video again" on its
   page: Termux downloads it and it goes into the same document; its sound alone plays meanwhile.
 - **Memory.** Every encounter feeds reading and listening memory (FSRS, personally fitted under

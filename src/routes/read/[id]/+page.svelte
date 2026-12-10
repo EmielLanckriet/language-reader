@@ -459,7 +459,7 @@
 		const moment = player
 			? {
 					mediaMs: Math.round(player.currentTime * 1000),
-					speed: player.playbackRate,
+					speed: player.defaultPlaybackRate,
 					textVisible: true
 				}
 			: undefined;
@@ -952,7 +952,7 @@
 			Kind: media ? (media.media ? 'video or audio' : 'video, file not on this device') : 'text',
 			Words: String(document?.tokens.length ?? 0)
 		};
-		if (player) shown.Position = `${player.currentTime.toFixed(1)} s at ${player.playbackRate}×`;
+		if (player) shown.Position = `${player.currentTime.toFixed(1)} s at ${player.defaultPlaybackRate}×`;
 		else shown.Scrolled = `${Math.round(scrollY)} px`;
 		return shown;
 	}

@@ -14,6 +14,7 @@
 	import { lineAt, playingAt, replayStart, stopAt, type Cue } from '$lib/media/subtitles';
 	import { playbackUrl, type MediaFile } from '$lib/media/files';
 	import { landscapeWhileFullscreen } from '$lib/media/orientation';
+	import { Slowdown } from '$lib/media/slowdown';
 	import type { English } from '$lib/translation/lines';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { lineWindow, offsetOf } from '$lib/media/line-window';
@@ -128,7 +129,21 @@
 		if (!player) return;
 		if (startAt > 0) player.currentTime = startAt;
 		// Both: a new source resets playbackRate to defaultPlaybackRate.
-		player.defaultPlaybackRate = player.playbackRate = speed;
+		setRate(speed);
+	}
+
+	/** A video slows down through Signalsmith Stretch; an audio file, which plays on while the
+	 *  screen is locked, keeps the browser's own way (Web Audio may be suspended in the background). */
+	let slowdown: Slowdown | null = null;
+	$effect(() => {
+		const made = player && !isAudio ? new Slowdown(player) : null;
+		slowdown = made;
+		return () => made?.dispose();
+	});
+
+	function setRate(rate: number) {
+		if (slowdown) void slowdown.setRate(rate);
+		else if (player) player.defaultPlaybackRate = player.playbackRate = rate;
 	}
 
 	/** The last line that started: a gap keeps the line before it, and nothing precedes line 0. */
@@ -313,7 +328,8 @@
 		const media = active();
 		return {
 			mediaMs: Math.round((media?.currentTime ?? 0) * 1000),
-			speed: media?.playbackRate ?? speed,
+			// The chosen speed: the element's own may be held or nudged by the slow-down.
+			speed: media?.defaultPlaybackRate ?? speed,
 			textVisible: !away && document.visibilityState === 'visible'
 		};
 	}
@@ -338,7 +354,7 @@
 	function handOff() {
 		if (isAudio || away || !player || !sound || player.paused) return;
 		sound.currentTime = player.currentTime;
-		sound.defaultPlaybackRate = sound.playbackRate = player.playbackRate;
+		sound.defaultPlaybackRate = sound.playbackRate = player.defaultPlaybackRate;
 		away = true;
 		player.pause();
 		void sound.play();
@@ -486,7 +502,8 @@
 	/** Stop at the end of every line, to repeat it or read it before going on. */
 	let pauseEachLine = $state(readPreference('reader.pauseEachLine', false));
 	// No speed-up: the reader is learning to follow natural speed, not to skim (2026-12-07).
-	const SPEEDS = [0.5, 0.75, 1];
+	// Steps of 0.1, cycling upward: understand it slow, then work up to real speed (2026-12-10).
+	const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
 	let speed = $state(readSpeed());
 	/** The line whose English the reader unblurred; the next line starts blurred again. */
 	let unblurred = $state(-1);
@@ -511,7 +528,10 @@
 	function readSpeed(): number {
 		try {
 			const kept = Number(localStorage.getItem('reader.speed'));
-			return SPEEDS.includes(kept) ? kept : 1;
+			// A kept 0.75 from the older steps goes to the nearest step; a faster one opens at 1×.
+			return kept > 0 && kept < 1
+				? SPEEDS.reduce((a, b) => (Math.abs(b - kept) < Math.abs(a - kept) ? b : a))
+				: 1;
 		} catch {
 			return 1;
 		}
@@ -519,7 +539,7 @@
 
 	function nextSpeed() {
 		speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
-		if (player) player.playbackRate = speed;
+		setRate(speed);
 		if (sound) sound.playbackRate = speed;
 		recorder?.setting('speed', speed);
 		try {
